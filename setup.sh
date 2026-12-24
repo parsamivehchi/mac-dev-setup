@@ -70,7 +70,7 @@ failed() {
 }
 
 if [[ "$DRY_RUN" == true ]]; then
-    echo -e "\033[1;35m══ DRY RUN MODE — no changes will be made ══\033[0m"
+    echo -e "\033[1;35m══ DRY RUN MODE - no changes will be made ══\033[0m"
     echo ""
 fi
 
@@ -369,7 +369,7 @@ link_config() {
 link_config "${SCRIPT_DIR}/config/zshrc" "${HOME}/.zshrc"
 link_config "${SCRIPT_DIR}/config/ghostty/config" "${HOME}/.config/ghostty/config"
 
-# Starship config (optional — zshrc uses custom prompt by default, but starship is available)
+# Starship config (optional - zshrc uses custom prompt by default, but starship is available)
 if [[ -f "${SCRIPT_DIR}/config/starship.toml" ]]; then
     link_config "${SCRIPT_DIR}/config/starship.toml" "${HOME}/.config/starship.toml"
 fi
@@ -543,7 +543,7 @@ MANUAL_APPS=(
 MISSING_MANUAL=0
 for app in ${MANUAL_APPS[@]+"${MANUAL_APPS[@]}"}; do
     if [[ ! -d "/Applications/${app}.app" ]]; then
-        echo -e "  \033[0;37m·\033[0m ${app} — manual install needed"
+        echo -e "  \033[0;37m·\033[0m ${app} - manual install needed"
         MISSING_MANUAL=$((MISSING_MANUAL + 1))
     fi
 done

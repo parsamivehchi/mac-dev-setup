@@ -2,7 +2,7 @@
 set -euo pipefail
 
 # ============================================================================
-# Bootstrap — One-liner entry point for fresh Mac setup
+# Bootstrap - One-liner entry point for fresh Mac setup
 #
 # Usage (public repo):
 #   curl -fsSL https://raw.githubusercontent.com/parsamivehchi/mac-dev-setup/main/bootstrap.sh | bash
@@ -114,14 +114,14 @@ echo "[4/4] Cloning setup repo..."
 if [[ -d "$INSTALL_DIR/.git" ]]; then
     echo "  Repo already exists at $INSTALL_DIR"
     echo "  Pulling latest changes..."
-    git -C "$INSTALL_DIR" pull --ff-only 2>/dev/null || echo "  (pull skipped — may need auth)"
+    git -C "$INSTALL_DIR" pull --ff-only 2>/dev/null || echo "  (pull skipped - may need auth)"
 else
     mkdir -p "$(dirname "$INSTALL_DIR")"
     if git clone "$REPO_URL" "$INSTALL_DIR" 2>/dev/null; then
         echo "  Cloned to $INSTALL_DIR"
     else
         echo ""
-        echo "  Clone failed — repo may be private."
+        echo "  Clone failed - repo may be private."
         echo "  Run these commands manually:"
         echo ""
         echo "    brew install gh"

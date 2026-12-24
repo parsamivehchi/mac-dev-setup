@@ -69,7 +69,7 @@ alias gc='git commit'
 alias gp='git push'
 alias gl='git pull'
 
-# Custom scripts — add your own here
+# Custom scripts - add your own here
 # alias update-dev='$HOME/bin/update-dev'
 
 # ====================
@@ -163,7 +163,7 @@ export PATH="$HOME/bin:$PATH"
 export BUN_INSTALL="$HOME/.bun"
 export PATH="$BUN_INSTALL/bin:$PATH"
 
-# acme.sh (Let's Encrypt) — uncomment if you use acme.sh for SSL certs
+# acme.sh (Let's Encrypt) - uncomment if you use acme.sh for SSL certs
 # . "$HOME/.acme.sh/acme.sh.env"
 
 # ====================
@@ -171,10 +171,10 @@ export PATH="$BUN_INSTALL/bin:$PATH"
 # ====================
 # Models live at ~/_Local_LLMs/ollama
 # (~/.ollama/models is a symlink to that path)
-export OLLAMA_CONTEXT_LENGTH=16384    # 16K context — safe for M2 Max 32GB with gemma4:26b
+export OLLAMA_CONTEXT_LENGTH=16384    # 16K context - safe for M2 Max 32GB with gemma4:26b
 export OLLAMA_MAX_LOADED_MODELS=1     # Only keep 1 model loaded to conserve memory
 export OLLAMA_KV_CACHE_TYPE=q8_0      # Cuts KV cache memory ~50% with negligible quality loss
-export OLLAMA_FLASH_ATTENTION=1       # Metal flash-attention kernel — further reduces KV memory
+export OLLAMA_FLASH_ATTENTION=1       # Metal flash-attention kernel - further reduces KV memory
 export OLLAMA_KEEP_ALIVE=30m          # Keep model warm in RAM between invocations
 
 # ====================
@@ -246,14 +246,14 @@ alias cc-skip='claude --dangerously-skip-permissions'   # Claude Code, YOLO mode
 # (Ollama env vars set in the Ollama Configuration block above.)
 
 # Local aliases use --bare: skips CLAUDE.md auto-discovery, hooks, plugins, LSP, MCP,
-# auto-memory. Cuts baseline prefill from ~30k to ~2-3k tokens per turn — essential
+# auto-memory. Cuts baseline prefill from ~30k to ~2-3k tokens per turn - essential
 # for local models on 32GB RAM. Tradeoff: no project context auto-loading.
 alias cc-local='ollama launch claude -y --model qwen3-coder -- --dangerously-skip-permissions --bare'        # DAILY DRIVER
 alias cc-local-heavy='ollama launch claude -y --model gemma4:26b -- --dangerously-skip-permissions --bare'   # highest quality
 alias cc-local-tiny='ollama launch claude -y --model gemma4:e4b -- --dangerously-skip-permissions --bare'    # smallest tool-capable
 alias cc-local-coder='ollama launch claude -y --model qwen2.5-coder:14b -- --dangerously-skip-permissions --bare' # code specialist
 
-# Non-bare local aliases — full CLAUDE.md/hooks/plugins loaded. SLOW on 32GB.
+# Non-bare local aliases - full CLAUDE.md/hooks/plugins loaded. SLOW on 32GB.
 alias cc-local-full='ollama launch claude -y --model qwen3-coder -- --dangerously-skip-permissions'
 alias cc-local-heavy-full='ollama launch claude -y --model gemma4:26b -- --dangerously-skip-permissions'
 
@@ -262,19 +262,19 @@ cc-help() {
   local bold=$(tput bold) dim=$(tput dim) cyan=$(tput setaf 6) yellow=$(tput setaf 3) green=$(tput setaf 2) reset=$(tput sgr0)
   cat <<EOF
 
-  ${bold}Claude Code aliases${reset}  ${dim}— remote (Anthropic) and local (Ollama)${reset}
+  ${bold}Claude Code aliases${reset}  ${dim}- remote (Anthropic) and local (Ollama)${reset}
 
-  ${yellow}Remote${reset} ${dim}(Anthropic API — use for file ops, counting, agentic work)${reset}
+  ${yellow}Remote${reset} ${dim}(Anthropic API - use for file ops, counting, agentic work)${reset}
     ${cyan}cc${reset}               Claude Code, normal mode
     ${cyan}cc-skip${reset}          Claude Code, YOLO mode (skip permissions)
 
-  ${yellow}Local — bare mode${reset} ${dim}(--bare: no CLAUDE.md/hooks/plugins, 10x faster on 32GB)${reset}
-    ${green}cc-local${reset}         qwen3-coder        ${dim}DAILY DRIVER — strong tool use${reset}
+  ${yellow}Local - bare mode${reset} ${dim}(--bare: no CLAUDE.md/hooks/plugins, 10x faster on 32GB)${reset}
+    ${green}cc-local${reset}         qwen3-coder        ${dim}DAILY DRIVER - strong tool use${reset}
     ${green}cc-local-heavy${reset}   gemma4:26b         ${dim}highest quality, slow TTFT${reset}
     ${green}cc-local-tiny${reset}    gemma4:e4b         ${dim}smallest tool-capable, multimodal${reset}
     ${green}cc-local-coder${reset}   qwen2.5-coder:14b  ${dim}dense code specialist fallback${reset}
 
-  ${yellow}Local — full mode${reset} ${dim}(loads CLAUDE.md/plugins — SLOW on 32GB, 30-60s per turn)${reset}
+  ${yellow}Local - full mode${reset} ${dim}(loads CLAUDE.md/plugins - SLOW on 32GB, 30-60s per turn)${reset}
     ${green}cc-local-full${reset}         qwen3-coder  ${dim}only if you need project context${reset}
     ${green}cc-local-heavy-full${reset}   gemma4:26b   ${dim}only if you need quality + context${reset}
 

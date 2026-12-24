@@ -266,7 +266,7 @@ else
     # Git repo inventory
     info "Creating git repo inventory..."
     REPO_LIST="$PROJECT_BACKUP/git_repos.txt"
-    echo "# Git repositories in ~/Desktop/DEV — $(date)" > "$REPO_LIST"
+    echo "# Git repositories in ~/Desktop/DEV - $(date)" > "$REPO_LIST"
     REPO_COUNT=0
     for project_dir in "$HOME/Desktop/DEV"/*/; do
         [[ ! -d "$project_dir/.git" ]] && continue
@@ -437,7 +437,7 @@ fi
 echo "  Next steps:"
 echo "    1. Review the backup contents"
 echo "    2. Transfer backups/ folder to new Mac (AirDrop, USB drive)"
-echo "       ⚠  backups/ contains secrets — NEVER push to git"
+echo "       ⚠  backups/ contains secrets - NEVER push to git"
 if [[ "$EXPORT_CONFIG" == true ]]; then
     echo "    3. Your settings are now in config/, in clear. Read 'git diff -- config/' and"
     echo "       'git status config/' for tokens, names and paths before you commit."

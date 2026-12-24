@@ -7,14 +7,14 @@
 
 Before starting, make sure you have the following ready:
 
-- **Apple Silicon Mac** (M4/M3/M2/M1 — any Apple Silicon chip)
-- **Apple ID credentials** — needed for iCloud, App Store, and system services
-- **GitHub account** — for cloning the setup repo and private project repos
-- **API tokens to re-enter** — Vercel, Anthropic, Stripe, Supabase, etc.
-- **Wi-Fi password** — the Mac needs internet for every download step
+- **Apple Silicon Mac** (M4/M3/M2/M1 - any Apple Silicon chip)
+- **Apple ID credentials** - needed for iCloud, App Store, and system services
+- **GitHub account** - for cloning the setup repo and private project repos
+- **API tokens to re-enter** - Vercel, Anthropic, Stripe, Supabase, etc.
+- **Wi-Fi password** - the Mac needs internet for every download step
 - **Power adapter**: the Ollama models alone are about 39 GB, plus the apps; battery alone is risky
-- **Optional: backup archive** from `backup.sh` — enables config restoration (editor settings, Claude Code memory, Raycast preferences, SSH keys, `.env` files)
-- **Optional: Bitwarden/1Password vault access** — for retrieving passwords and tokens
+- **Optional: backup archive** from `backup.sh` - enables config restoration (editor settings, Claude Code memory, Raycast preferences, SSH keys, `.env` files)
+- **Optional: Bitwarden/1Password vault access** - for retrieving passwords and tokens
 
 ---
 
@@ -22,23 +22,23 @@ Before starting, make sure you have the following ready:
 
 After powering on the factory-reset Mac:
 
-1. **Language & Region** — Select your language and region. The setup assistant walks through these.
+1. **Language & Region** - Select your language and region. The setup assistant walks through these.
 
-2. **Wi-Fi** — Connect to your network. Every subsequent step requires internet.
+2. **Wi-Fi** - Connect to your network. Every subsequent step requires internet.
 
-3. **Migration Assistant** — Skip this. The setup repo handles everything better than Apple's Migration Assistant, which tends to carry over stale configs and bloat.
+3. **Migration Assistant** - Skip this. The setup repo handles everything better than Apple's Migration Assistant, which tends to carry over stale configs and bloat.
 
-4. **Apple ID sign-in** — Sign in with your Apple ID. This enables iCloud, App Store, and Find My Mac.
+4. **Apple ID sign-in** - Sign in with your Apple ID. This enables iCloud, App Store, and Find My Mac.
 
-5. **iCloud setup** — When prompted, enable iCloud Drive, Keychain, and Find My Mac. iCloud Drive is important because the setup script mirrors configs there for disaster recovery.
+5. **iCloud setup** - When prompted, enable iCloud Drive, Keychain, and Find My Mac. iCloud Drive is important because the setup script mirrors configs there for disaster recovery.
 
-6. **Create your local account** — Set a strong password. This becomes your Keychain password, which protects all API tokens stored later.
+6. **Create your local account** - Set a strong password. This becomes your Keychain password, which protects all API tokens stored later.
 
-7. **App Store verification** — Open the **App Store** app and confirm you are signed in. The `mas` CLI tool (installed in Phase 2) requires an active App Store session to install apps. If you skip this, 30 App Store apps will fail to install.
+7. **App Store verification** - Open the **App Store** app and confirm you are signed in. The `mas` CLI tool (installed in Phase 2) requires an active App Store session to install apps. If you skip this, 30 App Store apps will fail to install.
 
 8. **Connect to power**: Xcode Command Line Tools alone is 1+ GB. The full Brewfile pulls many GB of formulae, casks, and App Store apps, and the Ollama models add about 39 GB. Stay plugged in.
 
-9. **System Settings check** — Open System Settings and confirm:
+9. **System Settings check** - Open System Settings and confirm:
    - iCloud Drive is syncing (Settings > Apple ID > iCloud > iCloud Drive)
    - FileVault is enabled (Settings > Privacy & Security > FileVault)
 
@@ -46,7 +46,7 @@ After powering on the factory-reset Mac:
 
 ## Phase 2: Bootstrap (15 minutes)
 
-Open **Terminal.app** (it's in `/Applications/Utilities/`). You will use this for the initial bootstrap only — the setup installs Ghostty as the permanent terminal.
+Open **Terminal.app** (it's in `/Applications/Utilities/`). You will use this for the initial bootstrap only - the setup installs Ghostty as the permanent terminal.
 
 ### Option A: Public Repo (one-liner)
 
@@ -60,10 +60,10 @@ It starts a **real run** of setup at once, with no question first. To only look,
 
 **What the bootstrap script does, step by step:**
 
-1. Checks for Xcode CLI tools — installs them if missing (a system dialog may appear)
-2. Checks for Homebrew — installs it from the official installer script
+1. Checks for Xcode CLI tools - installs them if missing (a system dialog may appear)
+2. Checks for Homebrew - installs it from the official installer script
 3. Evaluates `brew shellenv` to add `/opt/homebrew/bin` to `$PATH` for the current session
-4. Checks for Git — installs via Homebrew if missing
+4. Checks for Git - installs via Homebrew if missing
 5. Clones the setup repo to `~/mac-dev-setup/`
 6. Makes `setup.sh` executable and runs it, forwarding any arguments you passed
 
@@ -73,7 +73,7 @@ Use this for the public repo or a private fork (for a fork, put your GitHub name
 
 ```bash
 # Step 1: Install Xcode Command Line Tools
-# A dialog box appears — click "Install" and wait 1-5 minutes
+# A dialog box appears - click "Install" and wait 1-5 minutes
 xcode-select --install
 
 # Step 2: Install Homebrew (Apple Silicon path: /opt/homebrew)
@@ -87,7 +87,7 @@ eval "$(/opt/homebrew/bin/brew shellenv)"
 brew install gh git
 
 # Step 5: Authenticate with GitHub
-# Follow the interactive prompts — choose HTTPS + browser auth
+# Follow the interactive prompts - choose HTTPS + browser auth
 gh auth login
 
 # Step 6: Clone the setup repo
@@ -103,7 +103,7 @@ cd ~/mac-dev-setup
 
 | Flag | Effect |
 |------|--------|
-| `--dry-run` | Show what would happen without making changes — useful for previewing |
+| `--dry-run` | Show what would happen without making changes - useful for previewing |
 | `--skip-restore` | Skip phases 12-15 (config restoration from backup) |
 | `--ollama-lan` | Let other devices on your network use Ollama (no password) |
 | `-h` / `--help` | Print usage information |
@@ -196,7 +196,7 @@ ssh -T git@github.com
 # Expected: "Hi $USER! You've successfully authenticated..."
 ```
 
-If you have backup SSH keys (from `backup.sh`), the restore process in Phase 6 of `restore.sh` will decrypt and place them at `~/.ssh/` with correct permissions (600 for private keys, 644 for public keys). In that case, skip the GitHub registration step above — your old key is already registered.
+If you have backup SSH keys (from `backup.sh`), the restore process in Phase 6 of `restore.sh` will decrypt and place them at `~/.ssh/` with correct permissions (600 for private keys, 644 for public keys). In that case, skip the GitHub registration step above - your old key is already registered.
 
 ### 3.2 API Token Storage (macOS Keychain)
 
@@ -235,10 +235,10 @@ security find-generic-password -a "$USER" -s "VERCEL_TOKEN" -w
 
 **Important notes about Keychain:**
 
-- Keychain does NOT sync to Bitwarden or 1Password — these are completely separate systems
+- Keychain does NOT sync to Bitwarden or 1Password - these are completely separate systems
 - For cross-device backup, manually store a copy of tokens in your password manager
-- Keychain is tied to the local Mac user account — migrating to a new Mac requires re-entering tokens
-- The `backup.sh` script does NOT back up Keychain tokens (by design — they require interactive passphrase)
+- Keychain is tied to the local Mac user account - migrating to a new Mac requires re-entering tokens
+- The `backup.sh` script does NOT back up Keychain tokens (by design - they require interactive passphrase)
 
 ### 3.3 App Configuration Imports
 
@@ -328,7 +328,7 @@ echo $OLLAMA_KV_CACHE_TYPE     # Should be q8_0
 Claude Code is installed globally in Phase 5. Configure it:
 
 ```bash
-# First run — creates ~/.claude/ directory structure
+# First run - creates ~/.claude/ directory structure
 claude
 
 # Verify installation
@@ -400,7 +400,7 @@ cd ~/mac-dev-setup
 - **CLI tools** (23 required): `git`, `gh`, `brew`, `node`, `npm`, `python3`, `uv`, `bun`, `bat`, `eza`, `fzf`, `rg`, `fd`, `jq`, `yq`, `tmux`, `stow`, `starship`, `zoxide`, `ollama`, `claude`, `btop`, `htop`, plus 9 optional tools
 - **GUI applications** (10 required): Ghostty, Cursor, VS Code, Arc, Raycast, and others
 - **Optional apps** (9 checked): Docker, 1Password, ChatGPT, Claude, Brave, IINA, VLC, Stats, Rectangle
-- **Config symlinks** (3): `.zshrc`, `starship.toml`, `ghostty/config` — verifies they are symlinks, not copies
+- **Config symlinks** (3): `.zshrc`, `starship.toml`, `ghostty/config` - verifies they are symlinks, not copies
 - **Claude Code**: `~/.claude/` exists, `settings.json` present, plugins metadata present
 - **SSH**: `~/.ssh/` exists, key files present
 - **Ollama**: service responds to `ollama list`
@@ -417,7 +417,7 @@ cat ~/mac-dev-setup/tests/checklist.md
 ```
 
 **Terminal & Shell:**
-- [ ] Open Ghostty — verify font (JetBrains Mono), dark theme, padding
+- [ ] Open Ghostty - verify font (JetBrains Mono), dark theme, padding
 - [ ] Starship prompt shows git branch, node version, python version
 - [ ] `z` (zoxide) jumps to recent directories
 - [ ] `ll` (eza alias) shows colored file listing
@@ -492,7 +492,7 @@ cd ~/mac-dev-setup
 ./scripts/icloud-sync.sh
 ```
 
-This copies config files and docs to `~/Library/Mobile Documents/com~apple~CloudDocs/@ BACKUPS & CONFIGURATIONS/mac-setup-mirror/`. The mirror is read-only — always edit the source files in the git repo.
+This copies config files and docs to `~/Library/Mobile Documents/com~apple~CloudDocs/@ BACKUPS & CONFIGURATIONS/mac-setup-mirror/`. The mirror is read-only - always edit the source files in the git repo.
 
 ### Creating New Backups
 
@@ -503,7 +503,7 @@ cd ~/mac-dev-setup
 ./backup.sh
 ```
 
-**Important:** `backup.sh` is interactive — it prompts for an encryption passphrase (for `.env` files and SSH keys). It must be run directly in a terminal, not from a script or CI.
+**Important:** `backup.sh` is interactive - it prompts for an encryption passphrase (for `.env` files and SSH keys). It must be run directly in a terminal, not from a script or CI.
 
 The backup creates a timestamped directory under `backups/` containing:
 1. Claude Code settings, plugins, and project memories
@@ -545,7 +545,7 @@ cd ~/mac-dev-setup
 ```
 
 The audit compares your installed state against the Brewfile and reports:
-- Formulae/casks installed but NOT in Brewfile (gap — add them)
+- Formulae/casks installed but NOT in Brewfile (gap - add them)
 - Apps not managed by Homebrew or App Store (manual install list)
 - Claude Code plugin count and settings status
 - Editor extension counts
@@ -566,12 +566,12 @@ The audit compares your installed state against the Brewfile and reports:
 | Macs Fan Control | Not in Homebrew | Download from developer website |
 | CompressX | Not in Homebrew | Download from developer website |
 | App sign-ins | Require credentials + 2FA | Sign in manually to each app |
-| Keychain API tokens | Security — cannot be scripted safely | Add via `security add-generic-password` CLI |
+| Keychain API tokens | Security - cannot be scripted safely | Add via `security add-generic-password` CLI |
 | Raycast full config | Binary plist, needs app-level export/import | Export from old Mac, import via Raycast UI |
 | Rectangle config | JSON export from app UI | Export from old Mac, import via Rectangle preferences |
 | Stats config | Plist export from app UI | Export from old Mac, import via Stats preferences |
 | SSH key registration | Requires GitHub web UI | Paste public key at github.com/settings/keys |
-| Communication apps (Slack, Discord, Teams) | Excluded by design — install only if needed | `brew install --cask slack` |
+| Communication apps (Slack, Discord, Teams) | Excluded by design - install only if needed | `brew install --cask slack` |
 
 ---
 
@@ -653,7 +653,7 @@ Local models via Ollama are significantly slower than the Anthropic API. Expecte
 
 Tips:
 - Use `--bare` flag (the `cc-local` alias includes this). It skips CLAUDE.md, hooks, plugins, and MCP, cutting baseline prefill from ~30k to ~2-3k tokens.
-- Do not use `cc-local-full` variants on 32 GB unless you need project context — they are 10x slower.
+- Do not use `cc-local-full` variants on 32 GB unless you need project context - they are 10x slower.
 - For anything requiring large file reads or high accuracy, use `cc` (Anthropic API) instead.
 
 #### Ghostty Quake terminal not working

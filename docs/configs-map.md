@@ -1,6 +1,6 @@
 # Configuration Reference
 
-> Every configuration file in this development environment — where it lives,
+> Every configuration file in this development environment - where it lives,
 > what it controls, how to back it up, and how to restore it.
 > Designed to be read by both humans and LLMs for setup assistance and troubleshooting.
 
@@ -17,7 +17,7 @@ backup.sh  ──captures──>  backups/<timestamp>/  (Claude Code, editors, R
 icloud-sync.sh  ──mirrors──>  iCloud/mac-setup-mirror/  (configs + docs, no secrets)
 ```
 
-Editing a symlinked live file also edits the repo copy — one source of truth.
+Editing a symlinked live file also edits the repo copy - one source of truth.
 
 ---
 
@@ -81,7 +81,7 @@ The shell config is 307 lines and controls the entire command-line experience.
 | `gp` | `git push` | Push to remote |
 | `gl` | `git pull` | Pull from remote |
 
-#### Claude Code (Remote — Anthropic API)
+#### Claude Code (Remote - Anthropic API)
 | Alias | Command | Purpose |
 |-------|---------|---------|
 | `cc` | `claude` | Normal mode |
@@ -89,19 +89,19 @@ The shell config is 307 lines and controls the entire command-line experience.
 | `claude-full` | `claude --append-system-prompt-file ~/.claude/orientation.md` | With orientation prompt |
 | `claude-orient` | `claude --append-system-prompt "Read CLAUDE.md..."` | Ecosystem integrity check |
 
-#### Claude Code (Local — Ollama)
+#### Claude Code (Local - Ollama)
 
 Bare mode (`--bare`): skips CLAUDE.md, hooks, plugins, MCP. Cuts prefill from ~30K to ~2-3K tokens. Essential for 32GB RAM.
 
 | Alias | Model | Mode | Use Case |
 |-------|-------|------|----------|
-| `cc-local` | qwen3-coder | bare | **Daily driver** — fast TTFT, strong tool use |
+| `cc-local` | qwen3-coder | bare | **Daily driver** - fast TTFT, strong tool use |
 | `cc-local-heavy` | gemma4:26b | bare | Highest quality, slow TTFT (24s) |
 | `cc-local-tiny` | gemma4:e4b | bare | Smallest tool-capable, multimodal |
 | `cc-local-coder` | qwen2.5-coder:14b | bare | Dense code specialist |
 | `cc-local-full` | qwen3-coder | full | Only when project context needed |
 | `cc-local-heavy-full` | gemma4:26b | full | Quality + context (very slow) |
-| `cc-help` | — | — | Print all aliases with descriptions |
+| `cc-help` | - | - | Print all aliases with descriptions |
 
 #### Custom Scripts
 | Alias | Target | Purpose |
@@ -147,10 +147,10 @@ Each terminal pane gets a unique background color based on its TTY number. Only 
 
 | Variable | Value | Purpose |
 |----------|-------|---------|
-| `OLLAMA_CONTEXT_LENGTH` | `16384` | 16K context — safe for M2 Max 32GB with 26B models |
+| `OLLAMA_CONTEXT_LENGTH` | `16384` | 16K context - safe for M2 Max 32GB with 26B models |
 | `OLLAMA_MAX_LOADED_MODELS` | `1` | Only one model in RAM at a time |
-| `OLLAMA_KV_CACHE_TYPE` | `q8_0` | 8-bit KV cache — cuts memory ~50% |
-| `OLLAMA_FLASH_ATTENTION` | `1` | Metal flash-attention kernel — further memory savings |
+| `OLLAMA_KV_CACHE_TYPE` | `q8_0` | 8-bit KV cache - cuts memory ~50% |
+| `OLLAMA_FLASH_ATTENTION` | `1` | Metal flash-attention kernel - further memory savings |
 | `OLLAMA_KEEP_ALIVE` | `30m` | Keep model warm between invocations |
 
 ### History
@@ -198,7 +198,7 @@ This file is NOT tracked in git and NOT synced to iCloud.
 
 - Keychain items appear in the **Passwords app** (macOS 15+) under your login keychain
 - They are encrypted at rest and unlocked with your Mac login password
-- Keychain does **NOT** sync to Bitwarden — these are separate stores
+- Keychain does **NOT** sync to Bitwarden - these are separate stores
 - For cross-device backup: manually add tokens to Bitwarden too
 - The `security` CLI is the standard tool for shell integration
 

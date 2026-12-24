@@ -1,5 +1,5 @@
 # ============================================================================
-# Starship Prompt — Compact Single-Line
+# Starship Prompt - Compact Single-Line
 # ============================================================================
 
 format = """$directory$git_branch$git_status$python$nodejs$character"""

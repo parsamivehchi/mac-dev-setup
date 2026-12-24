@@ -2,7 +2,7 @@
 set -euo pipefail
 
 # ============================================================================
-# iCloud Sync — Mirror configs & docs to iCloud Drive
+# iCloud Sync - Mirror configs & docs to iCloud Drive
 #
 # Syncs lightweight config files and knowledge base docs to:
 #   ~/Library/Mobile Documents/com~apple~CloudDocs/@ BACKUPS & CONFIGURATIONS/mac-setup-mirror/

@@ -3,7 +3,7 @@ set -euo pipefail
 
 # ============================================================================
 # Mac Migration Audit
-# Pre-migration readiness check — compares installed state vs Brewfile.
+# Pre-migration readiness check - compares installed state vs Brewfile.
 # Run on your CURRENT Mac before migration.
 # ============================================================================
 

@@ -1,5 +1,5 @@
 # ============================================================================
-# Brewfile — Full system inventory for Mac development environment
+# Brewfile - Full system inventory for Mac development environment
 # Run: brew bundle --file=Brewfile
 # Check: brew bundle check --file=Brewfile
 # Last audited: 2026-04-12

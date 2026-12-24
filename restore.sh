@@ -153,7 +153,7 @@ else:
         [[ "$CONFIRM" =~ ^[Yy] ]] || exit 1
     fi
 else
-    warn "No manifest.json found — skipping integrity check"
+    warn "No manifest.json found - skipping integrity check"
 fi
 
 # ============================================================================
@@ -326,8 +326,8 @@ echo ""
 echo "  Next steps:"
 echo "    1. Run ./tests/verify.sh for automated checks"
 echo "    2. Walk through tests/checklist.md for manual verification"
-echo "    3. Open Claude Code — plugins will auto-download"
-echo "    4. Open VS Code/Cursor — verify extensions loaded"
-echo "    5. Open Raycast — re-import settings if needed"
+echo "    3. Open Claude Code - plugins will auto-download"
+echo "    4. Open VS Code/Cursor - verify extensions loaded"
+echo "    5. Open Raycast - re-import settings if needed"
 echo ""
 exit "$FAILED"
