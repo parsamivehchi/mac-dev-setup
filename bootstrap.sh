@@ -23,6 +23,26 @@ REPO_URL="https://github.com/${REPO_SLUG}.git"
 BREW_BIN="${BREW_BIN:-/opt/homebrew/bin/brew}"
 INSTALL_DIR="$HOME/mac-dev-setup"
 
+# A dry run must not install or clone anything, so it stops here unless the repo
+# is already on this Mac (then setup.sh does its own dry run)
+for arg in "$@"; do
+    case "$arg" in
+        --dry-run)
+            if [[ -f "$INSTALL_DIR/setup.sh" ]]; then
+                exec bash "$INSTALL_DIR/setup.sh" "$@"
+            fi
+            echo "Dry run: would install the command line tools, Homebrew and Git if missing,"
+            echo "clone $REPO_URL to $INSTALL_DIR and run setup.sh."
+            exit 0
+            ;;
+        --skip-restore|--ollama-lan|-h|--help) ;;
+        *)
+            echo "Unknown option: $arg" >&2
+            exit 2
+            ;;
+    esac
+done
+
 echo ""
 echo "================================================"
 echo "  Mac Development Environment Bootstrap"

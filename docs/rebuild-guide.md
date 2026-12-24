@@ -53,7 +53,7 @@ Open **Terminal.app** (it's in `/Applications/Utilities/`). You will use this fo
 If the setup repo is public, run this single command:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/$USER/mac-dev-setup/main/bootstrap.sh | bash
+curl -fsSL https://raw.githubusercontent.com/parsamivehchi/mac-dev-setup/main/bootstrap.sh | bash
 ```
 
 **What the bootstrap script does, step by step:**
@@ -62,7 +62,7 @@ curl -fsSL https://raw.githubusercontent.com/$USER/mac-dev-setup/main/bootstrap.
 2. Checks for Homebrew — installs it from the official installer script
 3. Evaluates `brew shellenv` to add `/opt/homebrew/bin` to `$PATH` for the current session
 4. Checks for Git — installs via Homebrew if missing
-5. Clones the setup repo to `~/Desktop/DEV/mac-setup/`
+5. Clones the setup repo to `~/mac-dev-setup/`
 6. Makes `setup.sh` executable and runs it, forwarding any arguments you passed
 
 ### Option B: Private Repo (manual bootstrap)
@@ -596,8 +596,8 @@ The `mas` CLI requires an active App Store session. Common causes:
 - **macOS version mismatch:** Some apps require a newer macOS version
 
 ```bash
-# Check if signed in
-mas account
+# See which App Store apps are installed
+mas list
 
 # Retry a specific app (find the ID in the Brewfile)
 mas install 937984704   # Amphetamine

@@ -81,4 +81,4 @@ gh api repos/OWNER/REPO/pages -X POST \
 `screencapture` requires Screen Recording permission. CLI tools like Claude Code don't have this by default, so `screencapture -x` fails with "could not create image from display".
 
 ### App Store sign-in detection
-`mas account` returns "not signed in" or the email. On newer macOS versions, detection can be unreliable — the App Store may be signed in but `mas account` still reports otherwise.
+`mas account` returns "not signed in" or the email. On newer macOS versions, detection can be unreliable - the App Store may be signed in but `mas account` still reports otherwise. Current `mas` has no `account` command, so `setup.sh` no longer checks.

@@ -286,11 +286,15 @@ assert "--ollama-lan warns" has "other devices on your network"
 section "setup.sh, fake real run"
 HR="$(new_home)"
 set_identity "$HR"
+# two repos that are not on disk yet, so phase 15 has to clone both
+printf '%s\n' "extra|https://github.com/example/extra.git|main" \
+    "last|https://github.com/example/last.git|main" >> "$BK/project-data/git_repos.txt"
 run_in "$HR" "$T/stubs" '\n' "$REPO/setup.sh"
 assert "real run exits 0" test "$RC" = 0
 for n in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18; do
     assert "real run reaches phase $n" has "[Phase $n/18]"
 done
+assert "phase 15 clones every listed repo" test -d "$HR/Desktop/DEV/extra/.git" -a -d "$HR/Desktop/DEV/last/.git"
 assert "brew bundle runs" called '^brew bundle '
 refute "brew bundle gets no --no-lock" called '--no-lock'
 assert "packages reported installed" has "Brewfile packages installed"
@@ -390,7 +394,7 @@ m["files"]["project-data/git_repos.txt"] = {"size": len(data), "sha256": hashlib
 json.dump(m, open(os.path.join(b, "manifest.json"), "w"))
 PY
 rm "$H/Desktop/DEV/sample repo/.env"
-run_in "$H" "$T/stubs" 'y\ny\ny\n' "$REPO/restore.sh" "$BK"
+run_in "$H" "$T/stubs" 'y\ny\ny\ny\ny\n' "$REPO/restore.sh" "$BK"
 assert "restore exits 0" test "$RC" = 0
 assert "an existing repo does not stop the restore" has "Restore Complete!"
 assert "every listed repo is cloned" test -d "$H/Desktop/DEV/second/.git" -a -d "$H/Desktop/DEV/third/.git"
@@ -408,19 +412,27 @@ assert "answering y continues past the check" has "6. Restoring Secrets"
 # --- Other scripts -----------------------------------------------------------
 
 section "audit.sh"
+# audit.sh writes through "tee", which can still be writing when the script has ended
+wait_report() {
+    local _
+    for _ in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20; do
+        has "Report saved to" && return
+        /bin/sleep 0.5
+    done
+}
 HA="$(new_home)"
 for variant in with-brew bare; do
     if [[ $variant == bare ]]; then S="$(stubs_without brew mas)"; else S="$T/stubs"; fi
     R4="$(new_repo)"
     run_in "$HA" "$S" '' "$R4/audit.sh"
-    /bin/sleep 1
+    wait_report
     assert "audit exits 0 ($variant)" test "$RC" = 0
     assert "audit reaches the summary ($variant)" has "Report saved to"
 done
 R4="$(new_repo)"
 grep -v '^mas ' "$R4/Brewfile" > "$R4/Brewfile.new" && mv "$R4/Brewfile.new" "$R4/Brewfile"
 run_in "$HA" "$T/stubs" '' "$R4/audit.sh"
-/bin/sleep 1
+wait_report
 assert "audit works with no App Store lines" has "Report saved to"
 
 section "tests/verify.sh"
@@ -429,10 +441,17 @@ assert "verify reaches its summary" has "passed"
 
 section "bootstrap.sh"
 HS="$(new_home)"
+before_home="$(tree_state "$HS")"
 run_in "$HS" "$T/stubs" '' "$REPO/bootstrap.sh" --dry-run
+assert "bootstrap dry run exits 0" test "$RC" = 0
+assert "bootstrap dry run changes nothing" test "$before_home" = "$(tree_state "$HS")"
+refute "bootstrap dry run calls nothing" test -s "$LOG"
+run_in "$HS" "$T/stubs" '' "$REPO/bootstrap.sh" --dryrun
+assert "bootstrap refuses an unknown option" test "$RC" = 2
+run_in "$HS" "$T/stubs" '' "$REPO/bootstrap.sh" --skip-restore
 assert "bootstrap exits 0" test "$RC" = 0
 assert "bootstrap clones the public repo" called '^git clone https://github.com/parsamivehchi/mac-dev-setup.git '
-assert "bootstrap passes options to setup" has "fake setup ran: --dry-run"
+assert "bootstrap passes options to setup" has "fake setup ran: --skip-restore"
 
 section "gitignore helpers"
 mkdir -p "$T/proj/.git"
