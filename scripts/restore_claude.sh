@@ -44,25 +44,30 @@ if [[ -f "$CLAUDE_BACKUP/plugins/installed_plugins.json" ]]; then
     fi
 fi
 
-# Memory files
-MEMORY_COUNT=0
-while IFS= read -r memdir; do
-    [[ -z "$memdir" ]] && continue
-    REL_PATH="${memdir#$CLAUDE_BACKUP/}"
+# Memory files: only the ones that are not there yet, never over newer notes
+ADDED=0
+KEPT=0
+FAILED=0
+while IFS= read -r file; do
+    [[ -z "$file" ]] && continue
+    REL_PATH="${file#"$CLAUDE_BACKUP"/}"
     TARGET="$CLAUDE_DIR/$REL_PATH"
-    mkdir -p "$TARGET"
-    cp -a "$memdir"/* "$TARGET/" 2>/dev/null || true
-    ((MEMORY_COUNT++)) || true
-done < <(find "$CLAUDE_BACKUP/projects" -name "memory" -type d 2>/dev/null)
+    if [[ -e "$TARGET" || -L "$TARGET" ]]; then
+        cmp -s "$file" "$TARGET" || KEPT=$((KEPT + 1))
+    elif mkdir -p "$(dirname "$TARGET")" && cp -pP "$file" "$TARGET"; then
+        ADDED=$((ADDED + 1))
+    else
+        warn "Could not copy ${REL_PATH}"
+        FAILED=1
+    fi
+done < <(find "$CLAUDE_BACKUP/projects" -path "*/memory/*" \( -type f -o -type l \) 2>/dev/null)
 
-if [[ "$MEMORY_COUNT" -gt 0 ]]; then
-    ok "Restored ${MEMORY_COUNT} memory directories"
-fi
+ok "Memory files: ${ADDED} restored, ${KEPT} kept (they differ from the backup)"
 
 # Per-project settings
 while IFS= read -r settings_file; do
     [[ -z "$settings_file" ]] && continue
-    REL_PATH="${settings_file#$CLAUDE_BACKUP/}"
+    REL_PATH="${settings_file#"$CLAUDE_BACKUP"/}"
     TARGET="$CLAUDE_DIR/$REL_PATH"
     mkdir -p "$(dirname "$TARGET")"
     if [[ -f "$TARGET" ]]; then
@@ -76,7 +81,7 @@ done < <(find "$CLAUDE_BACKUP/projects" -name "settings.local.json" 2>/dev/null)
 # Per-project CLAUDE.md
 while IFS= read -r claude_md; do
     [[ -z "$claude_md" ]] && continue
-    REL_PATH="${claude_md#$CLAUDE_BACKUP/}"
+    REL_PATH="${claude_md#"$CLAUDE_BACKUP"/}"
     TARGET="$CLAUDE_DIR/$REL_PATH"
     mkdir -p "$(dirname "$TARGET")"
     if [[ -f "$TARGET" ]]; then
@@ -89,3 +94,4 @@ done < <(find "$CLAUDE_BACKUP/projects" -name "CLAUDE.md" 2>/dev/null)
 
 echo ""
 echo "  Run 'claude' to trigger automatic plugin downloads."
+exit "$FAILED"

@@ -25,6 +25,7 @@ if [[ -f "$RAYCAST_BACKUP/com.raycast.macos.plist" ]]; then
     if [[ -f "$RAYCAST_PREFS/com.raycast.macos.plist" ]]; then
         skip "Raycast plist (Raycast already configured)"
     else
+        mkdir -p "$RAYCAST_PREFS"
         cp "$RAYCAST_BACKUP/com.raycast.macos.plist" "$RAYCAST_PREFS/"
         ok "Restored Raycast plist"
     fi

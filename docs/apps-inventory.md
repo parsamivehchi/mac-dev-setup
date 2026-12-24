@@ -21,7 +21,7 @@ All packages are declared in the `Brewfile` and installed during `setup.sh` Phas
 
 ## 1. Terminal & Code Editors
 
-### Ghostty — PRIMARY Terminal
+### Ghostty - PRIMARY Terminal
 - **Install**: `cask ghostty`
 - **What**: GPU-accelerated terminal emulator built by one of the Zig creators
 - **Why**: Fast rendering, native macOS feel, Catppuccin theme, split panes, Quake-style dropdown terminal
@@ -29,7 +29,7 @@ All packages are declared in the `Brewfile` and installed during `setup.sh` Phas
 - **Key feature**: `Ctrl+\`` global hotkey drops a terminal from the top of the screen
 - **Requires**: JetBrains Mono Nerd Font (`cask font-jetbrains-mono-nerd-font`)
 
-### Cursor — PRIMARY Code Editor
+### Cursor - PRIMARY Code Editor
 - **Install**: `cask cursor`
 - **What**: VS Code fork with built-in AI assistance (GPT-4, Claude)
 - **Why**: AI tab completion, inline chat, codebase-aware suggestions
@@ -113,7 +113,7 @@ All packages are declared in the `Brewfile` and installed during `setup.sh` Phas
 
 ### Ollama
 - **Install**: `brew ollama` (CLI) + auto-start via LaunchAgent
-- **What**: Local LLM runner — download and run models on Apple Silicon
+- **What**: Local LLM runner - download and run models on Apple Silicon
 - **Why**: Run Claude Code locally with `cc-local` aliases, avoiding API costs
 - **Models**: qwen3-coder (daily driver), gemma4:26b (quality), gemma4:e4b (tiny), qwen2.5-coder:14b, phi4:14b
 - **Storage**: ~65GB at `~/_Local_LLMs/ollama/`
@@ -131,14 +131,14 @@ All packages are declared in the `Brewfile` and installed during `setup.sh` Phas
 ### Claude Code (CLI)
 - **Install**: `npm install -g @anthropic-ai/claude-code`
 - **What**: Anthropic's AI coding assistant for the terminal
-- **Why**: Primary development tool — code generation, debugging, file operations
+- **Why**: Primary development tool - code generation, debugging, file operations
 - **Aliases**: `cc` (normal), `cc-skip` (no permissions), `cc-local` (Ollama), `cc-help` (reference)
 
 ---
 
 ## 3. Browsers
 
-### Arc — PRIMARY
+### Arc - PRIMARY
 - **Install**: `cask arc`
 - **What**: Chromium browser with workspaces, split views, and built-in tools
 - **Why**: Primary browser for development and daily use
@@ -157,24 +157,24 @@ All packages are declared in the `Brewfile` and installed during `setup.sh` Phas
 - **Install**: `cask helium-browser`
 - **What**: Floating translucent browser window that stays on top of other apps
 - **Why**: Reference material, video tutorials, or documentation visible while coding
-- **Note**: This is an uncommon app — **important to track** so it doesn't get lost during rebuilds
+- **Note**: This is an uncommon app - **important to track** so it doesn't get lost during rebuilds
 
 ---
 
 ## 4. Productivity & Launchers
 
-### Raycast — Spotlight Replacement
+### Raycast - Spotlight Replacement
 - **Install**: `cask raycast`
 - **What**: Launcher, clipboard manager, snippet engine, window management, and 76+ extensions
 - **Why**: Replaces Spotlight entirely. Extensions for GitHub, Jira, calculations, color picker, etc.
-- **Config**: Binary plist — must be exported manually from Settings > Advanced > Export
+- **Config**: Binary plist - must be exported manually from Settings > Advanced > Export
 - **Backup**: Export `.rayconfig` to iCloud
 
 ### Rectangle
 - **Install**: `cask rectangle`
 - **What**: Window management with keyboard shortcuts
 - **Why**: Snap windows to halves, quarters, thirds with hotkeys
-- **Config**: JSON export — Rectangle > Preferences > Export
+- **Config**: JSON export - Rectangle > Preferences > Export
 - **Backup**: Export JSON to iCloud
 
 ### Amphetamine
@@ -214,7 +214,7 @@ All packages are declared in the `Brewfile` and installed during `setup.sh` Phas
 
 ### Ice
 - **Install**: `cask jordanbaird-ice`
-- **What**: Menu bar item manager — hide/show menu bar icons
+- **What**: Menu bar item manager - hide/show menu bar icons
 - **Why**: Menu bar gets cluttered with many apps. Ice lets you collapse rarely-used icons.
 
 ### MonitorControl
@@ -260,7 +260,7 @@ All packages are declared in the `Brewfile` and installed during `setup.sh` Phas
 - **Install**: `cask mountain-duck`
 - **What**: Mount cloud storage (S3, WebDAV, SFTP, FTP) as local drives in Finder
 - **Why**: Access remote servers (cPanel, S3 buckets) as if they were local folders
-- **Note**: WebDAV mount paths contain `|` characters — use Read/Write tools, not Bash commands
+- **Note**: WebDAV mount paths contain `|` characters - use Read/Write tools, not Bash commands
 
 ---
 
@@ -295,14 +295,14 @@ All packages are declared in the `Brewfile` and installed during `setup.sh` Phas
 
 ## 8. Media Players
 
-### IINA — PRIMARY
+### IINA - PRIMARY
 - **Install**: `cask iina`
 - **What**: Modern, native macOS media player
 - **Why**: Better macOS integration than VLC, supports all common formats, picture-in-picture
 
 ### VLC
 - **Install**: `cask vlc`
-- **What**: Universal media player — plays virtually any format
+- **What**: Universal media player - plays virtually any format
 - **Why**: Fallback for edge-case formats IINA can't handle
 
 ### Infuse
@@ -480,12 +480,12 @@ These apps are deliberately NOT included in the automated setup.
 | GarageBand | Apple bloatware | Logic Pro (if needed) |
 | Mini Motorways | Game | Install manually: `mas install 1456188526` |
 | Solves | Game | Install manually: `mas install 1394359548` |
-| Slack | Communication — install if needed | `brew install --cask slack` |
-| Discord | Communication — install if needed | `brew install --cask discord` |
-| Microsoft Teams | Communication — install if needed | `brew install --cask microsoft-teams` |
-| WhatsApp | Communication — install if needed | `mas install 310633997` |
-| Telegram Lite | Communication — install if needed | `mas install 946399090` |
-| Messenger | Communication — install if needed | `mas install 1480068668` |
+| Slack | Communication - install if needed | `brew install --cask slack` |
+| Discord | Communication - install if needed | `brew install --cask discord` |
+| Microsoft Teams | Communication - install if needed | `brew install --cask microsoft-teams` |
+| WhatsApp | Communication - install if needed | `mas install 310633997` |
+| Telegram Lite | Communication - install if needed | `mas install 946399090` |
+| Messenger | Communication - install if needed | `mas install 1480068668` |
 | Adobe Suite | Proprietary installer | Download from adobe.com |
 
 ---

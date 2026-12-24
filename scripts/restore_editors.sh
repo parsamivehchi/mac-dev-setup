@@ -11,6 +11,8 @@ ok() { echo -e "  \033[1;32m✓\033[0m $1"; }
 warn() { echo -e "  \033[1;33m!\033[0m $1"; }
 skip() { echo -e "  \033[1;33m→\033[0m $1 (already exists, skipping)"; }
 
+ANY_FAILED=0
+
 restore_editor() {
     local name="$1"
     local cmd="$2"
@@ -32,18 +34,24 @@ restore_editor() {
         INSTALLED=0
         FAILED=0
 
-        while IFS= read -r ext; do
+        while IFS= read -r ext || [[ -n "$ext" ]]; do
             [[ -z "$ext" ]] && continue
-            if "$cmd" --install-extension "$ext" --force 2>/dev/null; then
+            if "$cmd" --install-extension "$ext" --force 2>/dev/null </dev/null; then
                 ((INSTALLED++)) || true
             else
                 ((FAILED++)) || true
             fi
         done < "$editor_backup/extensions.txt"
 
-        ok "Extensions: ${INSTALLED}/${TOTAL} installed ($FAILED failed)"
+        if [[ "$FAILED" -eq 0 ]]; then
+            ok "Extensions: ${INSTALLED}/${TOTAL} installed"
+        else
+            warn "Extensions: ${INSTALLED}/${TOTAL} installed ($FAILED failed)"
+            ANY_FAILED=1
+        fi
     elif ! command -v "$cmd" &>/dev/null; then
-        warn "$cmd CLI not in PATH — install $name first, then re-run"
+        warn "$cmd CLI not in PATH: install $name first, then re-run"
+        if [[ -s "$editor_backup/extensions.txt" ]]; then ANY_FAILED=1; fi
     fi
 
     # Copy settings
@@ -76,3 +84,5 @@ restore_editor "VS Code" "code" \
 
 restore_editor "Cursor" "cursor" \
     "$HOME/Library/Application Support/Cursor/User" "cursor"
+
+exit "$ANY_FAILED"

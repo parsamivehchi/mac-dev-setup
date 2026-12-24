@@ -3,25 +3,38 @@ set -euo pipefail
 
 # ============================================================================
 # Mac Setup for LLM Development
-# One-command bootstrap — idempotent, safe to re-run.
+# One-command bootstrap. A second run keeps your files, but writes the macOS
+# settings again and may upgrade Homebrew packages.
 #
-# Usage: ./setup.sh [--dry-run] [--skip-restore]
+# Usage: ./setup.sh [--dry-run] [--skip-restore] [--ollama-lan]
 # ============================================================================
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 TOTAL_PHASES=18
 DRY_RUN=false
 SKIP_RESTORE=false
+OLLAMA_LAN=false
+BREW_BIN="${BREW_BIN:-/opt/homebrew/bin/brew}"
+FAILED_STEPS=""
+USAGE="Usage: ./setup.sh [--dry-run] [--skip-restore] [--ollama-lan]"
 
 for arg in "$@"; do
     case "$arg" in
         --dry-run)      DRY_RUN=true ;;
         --skip-restore) SKIP_RESTORE=true ;;
+        --ollama-lan)   OLLAMA_LAN=true ;;
         -h|--help)
-            echo "Usage: ./setup.sh [--dry-run] [--skip-restore]"
+            echo "$USAGE"
             echo "  --dry-run       Show what would be done without making changes"
             echo "  --skip-restore  Skip phases 12-15 (config/data restoration)"
+            echo "  --ollama-lan    Let other devices on your network use Ollama (no password)"
             exit 0
+            ;;
+        *)
+            # A mistyped --dry-run must never turn into a real run
+            echo "Unknown option: $arg" >&2
+            echo "$USAGE" >&2
+            exit 2
             ;;
     esac
 done
@@ -50,17 +63,14 @@ dry() {
     echo -e "  \033[1;35m[dry-run]\033[0m $1"
 }
 
-# Wrapper: run command or print in dry-run mode
-run() {
-    if [[ "$DRY_RUN" == true ]]; then
-        dry "Would run: $*"
-    else
-        "$@"
-    fi
+# A step that did not work: say so now, list it at the end, exit non-zero
+failed() {
+    fail "$1"
+    FAILED_STEPS="${FAILED_STEPS}    - $1\n"
 }
 
 if [[ "$DRY_RUN" == true ]]; then
-    echo -e "\033[1;35m══ DRY RUN MODE — no changes will be made ══\033[0m"
+    echo -e "\033[1;35m══ DRY RUN MODE - no changes will be made ══\033[0m"
     echo ""
 fi
 
@@ -94,17 +104,26 @@ if command -v brew &>/dev/null; then
     skip "Homebrew installed"
     if [[ "$DRY_RUN" != true ]]; then
         echo "  Updating Homebrew..."
-        brew update --quiet
-        success "Homebrew updated"
+        if brew update --quiet; then
+            success "Homebrew updated"
+        else
+            failed "brew update failed"
+        fi
     fi
 else
     if [[ "$DRY_RUN" == true ]]; then
         dry "Would install Homebrew"
     else
         echo "  Installing Homebrew..."
-        /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"
-        if [[ -f /opt/homebrew/bin/brew ]]; then
-            eval "$(/opt/homebrew/bin/brew shellenv)"
+        # Assigned first: a failed download stops here instead of running nothing
+        installer="$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"
+        /bin/bash -c "$installer"
+        if [[ -x "$BREW_BIN" ]]; then
+            eval "$("$BREW_BIN" shellenv)"
+        fi
+        if ! command -v brew &>/dev/null; then
+            fail "Homebrew was not installed"
+            exit 1
         fi
         success "Homebrew installed"
     fi
@@ -122,7 +141,9 @@ export NONINTERACTIVE=1
 if [[ "$DRY_RUN" != true ]]; then
     # One sudo prompt for the whole run; keep it warm so casks never block.
     sudo -v
-    ( while true; do sudo -n true; sleep 50; kill -0 "$$" 2>/dev/null || exit; done ) &
+    ( while true; do sudo -n true; sleep 50; kill -0 "$$" 2>/dev/null || exit; done ) >/dev/null 2>&1 &
+    SUDO_KEEPALIVE_PID=$!
+    trap 'kill "$SUDO_KEEPALIVE_PID" 2>/dev/null || true' EXIT
     # Homebrew 6 silently ignores untrusted taps, so trust the ones the Brewfile uses.
     for t in stripe/stripe-cli supabase/tap minicodemonkey/chief; do
         brew tap "$t" 2>/dev/null || true
@@ -136,15 +157,16 @@ if [[ -f "${SCRIPT_DIR}/Brewfile" ]]; then
         FORMULAE_COUNT=$(grep -c '^brew ' "${SCRIPT_DIR}/Brewfile" || true)
         CASK_COUNT=$(grep -c '^cask ' "${SCRIPT_DIR}/Brewfile" || true)
         MAS_COUNT=$(grep -c '^mas ' "${SCRIPT_DIR}/Brewfile" || true)
-        dry "Would install ${FORMULAE_COUNT} formulae, ${CASK_COUNT} casks, ${MAS_COUNT} App Store apps"
+        dry "Would install ${FORMULAE_COUNT} formulae, ${CASK_COUNT} casks, ${MAS_COUNT} App Store apps (and upgrade listed ones already installed)"
     else
-        brew bundle --file="${SCRIPT_DIR}/Brewfile" --no-lock --quiet || {
-            fail "Some Brewfile items failed (non-fatal, continuing)"
-        }
-        success "Brewfile packages installed"
+        if brew bundle --file="${SCRIPT_DIR}/Brewfile" --quiet; then
+            success "Brewfile packages installed"
+        else
+            failed "brew bundle did not install everything (see the messages above)"
+        fi
     fi
 else
-    fail "Brewfile not found at ${SCRIPT_DIR}/Brewfile"
+    failed "Brewfile not found at ${SCRIPT_DIR}/Brewfile"
 fi
 
 # ============================================================================
@@ -153,17 +175,15 @@ fi
 phase 4 "Verifying Mac App Store apps..."
 
 if command -v mas &>/dev/null; then
-    MAS_ACCOUNT=$(mas account 2>/dev/null || echo "not signed in")
-    if [[ "$MAS_ACCOUNT" == "not signed in" ]] && [[ "$MAS_ACCOUNT" != *"@"* ]]; then
-        fail "Not signed into App Store — sign in via App Store.app, then re-run"
-        echo "  Some App Store apps from Brewfile may not have installed."
-    else
-        success "App Store signed in: ${MAS_ACCOUNT}"
-        MAS_INSTALLED=$(mas list 2>/dev/null | wc -l | tr -d ' ')
-        success "${MAS_INSTALLED} App Store apps installed"
-    fi
+    MAS_INSTALLED=$( (mas list 2>/dev/null || true) | wc -l | tr -d ' ')
+    success "${MAS_INSTALLED} App Store apps installed"
+    echo "  If apps are missing, sign in to the App Store and run this again."
 else
-    fail "mas CLI not installed (should have been installed in Phase 3)"
+    if [[ "$DRY_RUN" == true ]]; then
+        fail "mas CLI not installed yet (Phase 3 installs it)"
+    else
+        failed "mas CLI not installed (should have been installed in Phase 3)"
+    fi
 fi
 
 # ============================================================================
@@ -177,10 +197,13 @@ else
     if [[ "$DRY_RUN" == true ]]; then
         dry "Would install Claude Code via npm"
     elif command -v npm &>/dev/null; then
-        npm install -g @anthropic-ai/claude-code
-        success "Claude Code installed"
+        if npm install -g @anthropic-ai/claude-code; then
+            success "Claude Code installed"
+        else
+            failed "Claude Code did not install"
+        fi
     else
-        fail "npm not found — install Node.js first"
+        failed "Claude Code not installed: npm not found, install Node.js first"
     fi
 fi
 
@@ -195,8 +218,12 @@ else
     if [[ "$DRY_RUN" == true ]]; then
         dry "Would install uv"
     else
-        curl -LsSf https://astral.sh/uv/install.sh | sh
-        success "uv installed"
+        if curl -LsSf https://astral.sh/uv/install.sh | sh; then
+            export PATH="$HOME/.local/bin:$PATH"   # so phase 17 can find it
+            success "uv installed"
+        else
+            failed "uv did not install"
+        fi
     fi
 fi
 
@@ -211,8 +238,12 @@ else
     if [[ "$DRY_RUN" == true ]]; then
         dry "Would install Bun"
     else
-        curl -fsSL https://bun.sh/install | bash
-        success "Bun installed"
+        if curl -fsSL https://bun.sh/install | bash; then
+            export PATH="$HOME/.bun/bin:$PATH"     # so phase 17 can find it
+            success "Bun installed"
+        else
+            failed "Bun did not install"
+        fi
     fi
 fi
 
@@ -223,13 +254,16 @@ phase 8 "Pulling Ollama models..."
 
 if [[ -x "${SCRIPT_DIR}/scripts/pull_models.sh" ]]; then
     if [[ "$DRY_RUN" == true ]]; then
-        dry "Would pull Ollama models"
+        dry "Would pull Ollama models (five, about 39 GB in total)"
     else
-        bash "${SCRIPT_DIR}/scripts/pull_models.sh"
-        success "Ollama models pulled"
+        if bash "${SCRIPT_DIR}/scripts/pull_models.sh"; then
+            success "Ollama models pulled"
+        else
+            failed "Some Ollama models were not pulled"
+        fi
     fi
 else
-    fail "scripts/pull_models.sh not found or not executable"
+    failed "scripts/pull_models.sh not found or not executable"
 fi
 
 # ============================================================================
@@ -241,11 +275,14 @@ if [[ -x "${SCRIPT_DIR}/scripts/git_config.sh" ]]; then
     if [[ "$DRY_RUN" == true ]]; then
         dry "Would configure Git and SSH"
     else
-        bash "${SCRIPT_DIR}/scripts/git_config.sh"
-        success "Git and SSH configured"
+        if bash "${SCRIPT_DIR}/scripts/git_config.sh"; then
+            success "Git and SSH configured"
+        else
+            failed "Git and SSH setup is not complete"
+        fi
     fi
 else
-    fail "scripts/git_config.sh not found or not executable"
+    failed "scripts/git_config.sh not found or not executable"
 fi
 
 # ============================================================================
@@ -257,11 +294,14 @@ if [[ -x "${SCRIPT_DIR}/scripts/macos_defaults.sh" ]]; then
     if [[ "$DRY_RUN" == true ]]; then
         dry "Would apply macOS defaults"
     else
-        bash "${SCRIPT_DIR}/scripts/macos_defaults.sh"
-        success "macOS defaults applied"
+        if bash "${SCRIPT_DIR}/scripts/macos_defaults.sh"; then
+            success "macOS defaults applied"
+        else
+            failed "macOS defaults were not all applied"
+        fi
     fi
 else
-    fail "scripts/macos_defaults.sh not found or not executable"
+    failed "scripts/macos_defaults.sh not found or not executable"
 fi
 
 # ============================================================================
@@ -276,7 +316,7 @@ link_config() {
     dst_dir="$(dirname "$dst")"
 
     if [[ ! -f "$src" ]]; then
-        fail "Source not found: ${src}"
+        failed "Source not found: ${src}"
         return
     fi
 
@@ -306,10 +346,20 @@ link_config() {
             skip "$(basename "$dst") already linked"
             return
         fi
+        echo "  $(basename "$dst") was a link to ${current_target} (noted in ${dst}.link.txt)"
+        echo "${dst} -> ${current_target}" >> "${dst}.link.txt"
         rm -f "$dst"
     elif [[ -f "$dst" ]]; then
-        echo "  Backing up existing $(basename "$dst") to ${dst}.bak"
-        mv "$dst" "${dst}.bak"
+        # The first .bak holds the original, so a later run never writes over it
+        local keep="${dst}.bak" n=1 stamp
+        stamp="$(date +%Y%m%d-%H%M%S)"
+        if [[ -e "$keep" || -L "$keep" ]]; then keep="${dst}.bak.${stamp}"; fi
+        while [[ -e "$keep" || -L "$keep" ]]; do
+            n=$((n + 1))
+            keep="${dst}.bak.${stamp}-${n}"
+        done
+        echo "  Backing up existing $(basename "$dst") to ${keep}"
+        mv "$dst" "$keep"
     fi
 
     ln -sf "$src" "$dst"
@@ -319,7 +369,7 @@ link_config() {
 link_config "${SCRIPT_DIR}/config/zshrc" "${HOME}/.zshrc"
 link_config "${SCRIPT_DIR}/config/ghostty/config" "${HOME}/.config/ghostty/config"
 
-# Starship config (optional — zshrc uses custom prompt by default, but starship is available)
+# Starship config (optional - zshrc uses custom prompt by default, but starship is available)
 if [[ -f "${SCRIPT_DIR}/config/starship.toml" ]]; then
     link_config "${SCRIPT_DIR}/config/starship.toml" "${HOME}/.config/starship.toml"
 fi
@@ -328,16 +378,34 @@ fi
 LAUNCHAGENT_SRC="${SCRIPT_DIR}/LaunchAgents/com.user.ollama.plist"
 LAUNCHAGENT_DST="${HOME}/Library/LaunchAgents/com.user.ollama.plist"
 
+if [[ "$OLLAMA_LAN" == true ]]; then
+    echo -e "  \033[1;33m!\033[0m --ollama-lan: Ollama will answer other devices on your network, with no password."
+    echo "    Anyone who can reach this Mac can run and change your models."
+fi
+
 if [[ -f "$LAUNCHAGENT_SRC" ]]; then
     if [[ -L "$LAUNCHAGENT_DST" || -f "$LAUNCHAGENT_DST" ]]; then
         skip "Ollama LaunchAgent already installed"
+        if grep -q '0\.0\.0\.0' "$LAUNCHAGENT_DST" 2>/dev/null; then
+            echo -e "  \033[1;33m!\033[0m It lets other devices on your network use Ollama. To stop that,"
+            echo "    change 0.0.0.0 to 127.0.0.1 in ${LAUNCHAGENT_DST}, then log out and in."
+        elif [[ "$OLLAMA_LAN" == true ]]; then
+            echo "  It was not changed. Unload and delete it, then run setup again with --ollama-lan."
+        fi
     elif [[ "$DRY_RUN" == true ]]; then
         dry "Would install Ollama LaunchAgent"
     else
         mkdir -p "${HOME}/Library/LaunchAgents"
-        cp "$LAUNCHAGENT_SRC" "$LAUNCHAGENT_DST"
-        launchctl load "$LAUNCHAGENT_DST" 2>/dev/null || true
-        success "Ollama LaunchAgent installed and loaded"
+        if [[ "$OLLAMA_LAN" == true ]]; then
+            sed 's/127\.0\.0\.1:11434/0.0.0.0:11434/' "$LAUNCHAGENT_SRC" > "$LAUNCHAGENT_DST"
+        else
+            cp "$LAUNCHAGENT_SRC" "$LAUNCHAGENT_DST"
+        fi
+        if launchctl load "$LAUNCHAGENT_DST"; then
+            success "Ollama LaunchAgent installed and loaded"
+        else
+            failed "Ollama LaunchAgent copied but not loaded"
+        fi
     fi
 fi
 
@@ -355,14 +423,17 @@ elif [[ -x "${SCRIPT_DIR}/scripts/restore_claude.sh" ]]; then
         if [[ "$DRY_RUN" == true ]]; then
             dry "Would restore Claude config from $(basename "$LATEST_BACKUP")"
         else
-            bash "${SCRIPT_DIR}/scripts/restore_claude.sh" "$LATEST_BACKUP"
-            success "Claude Code config restored"
+            if bash "${SCRIPT_DIR}/scripts/restore_claude.sh" "$LATEST_BACKUP"; then
+                success "Claude Code config restored"
+            else
+                failed "Claude Code config was not fully restored"
+            fi
         fi
     else
         skip "No Claude backup found in backups/"
     fi
 else
-    skip "scripts/restore_claude.sh not found"
+    failed "scripts/restore_claude.sh not found or not executable"
 fi
 
 # ============================================================================
@@ -378,14 +449,17 @@ elif [[ -x "${SCRIPT_DIR}/scripts/restore_editors.sh" ]]; then
         if [[ "$DRY_RUN" == true ]]; then
             dry "Would restore editor settings from $(basename "$LATEST_BACKUP")"
         else
-            bash "${SCRIPT_DIR}/scripts/restore_editors.sh" "$LATEST_BACKUP"
-            success "Editor settings restored"
+            if bash "${SCRIPT_DIR}/scripts/restore_editors.sh" "$LATEST_BACKUP"; then
+                success "Editor settings restored"
+            else
+                failed "Editor settings were not fully restored"
+            fi
         fi
     else
         skip "No editor backup found in backups/"
     fi
 else
-    skip "scripts/restore_editors.sh not found"
+    failed "scripts/restore_editors.sh not found or not executable"
 fi
 
 # ============================================================================
@@ -401,14 +475,17 @@ elif [[ -x "${SCRIPT_DIR}/scripts/restore_raycast.sh" ]]; then
         if [[ "$DRY_RUN" == true ]]; then
             dry "Would restore Raycast preferences from $(basename "$LATEST_BACKUP")"
         else
-            bash "${SCRIPT_DIR}/scripts/restore_raycast.sh" "$LATEST_BACKUP"
-            success "Raycast preferences restored"
+            if bash "${SCRIPT_DIR}/scripts/restore_raycast.sh" "$LATEST_BACKUP"; then
+                success "Raycast preferences restored"
+            else
+                failed "Raycast preferences were not fully restored"
+            fi
         fi
     else
         skip "No Raycast backup found in backups/"
     fi
 else
-    skip "scripts/restore_raycast.sh not found"
+    failed "scripts/restore_raycast.sh not found or not executable"
 fi
 
 # ============================================================================
@@ -428,17 +505,22 @@ else
 
             # Git repos
             if [[ -f "$PROJECT_BACKUP/git_repos.txt" ]]; then
-                while IFS='|' read -r name remote branch; do
+                while IFS='|' read -r name remote _ <&3; do
                     [[ "$name" == "#"* ]] && continue
                     [[ -z "$name" ]] && continue
                     TARGET="$HOME/Desktop/DEV/$name"
                     if [[ -d "$TARGET" ]]; then
                         skip "$name"
                     else
-                        git clone "$remote" "$TARGET" 2>/dev/null && \
-                            success "Cloned $name" || fail "Failed to clone $name"
+                        if [[ "$remote" == "no-remote" ]]; then
+                            skip "$name has no remote, nothing to clone"
+                        elif git clone "$remote" "$TARGET" </dev/null 2>/dev/null; then
+                            success "Cloned $name"
+                        else
+                            failed "Failed to clone $name"
+                        fi
                     fi
-                done < "$PROJECT_BACKUP/git_repos.txt"
+                done 3< "$PROJECT_BACKUP/git_repos.txt"
             fi
         fi
     else
@@ -459,10 +541,10 @@ MANUAL_APPS=(
 )
 
 MISSING_MANUAL=0
-for app in "${MANUAL_APPS[@]}"; do
+for app in ${MANUAL_APPS[@]+"${MANUAL_APPS[@]}"}; do
     if [[ ! -d "/Applications/${app}.app" ]]; then
-        echo -e "  \033[0;37m·\033[0m ${app} — manual install needed"
-        ((MISSING_MANUAL++)) || true
+        echo -e "  \033[0;37m·\033[0m ${app} - manual install needed"
+        MISSING_MANUAL=$((MISSING_MANUAL + 1))
     fi
 done
 
@@ -491,12 +573,16 @@ fail_count=0
 for tool in "${TOOLS[@]}"; do
     if command -v "$tool" &>/dev/null; then
         success "${tool}"
-        ((pass_count++))
+        pass_count=$((pass_count + 1))
     else
         fail "${tool} not found in PATH"
-        ((fail_count++))
+        fail_count=$((fail_count + 1))
     fi
 done
+
+if [[ "$fail_count" -gt 0 && "$DRY_RUN" != true ]]; then
+    failed "${fail_count} tools not found in PATH (listed under phase 17)"
+fi
 
 # ============================================================================
 # Phase 18: iCloud Sync (optional)
@@ -504,16 +590,18 @@ done
 phase 18 "Syncing configs to iCloud..."
 
 ICLOUD_SYNC="${SCRIPT_DIR}/scripts/icloud-sync.sh"
-if [[ -x "$ICLOUD_SYNC" ]]; then
+if [[ ! -d "$HOME/Library/Mobile Documents/com~apple~CloudDocs/@ BACKUPS & CONFIGURATIONS" ]]; then
+    echo -e "  \033[1;33m→\033[0m No iCloud backup folder, so nothing is copied to iCloud (optional)"
+elif [[ -x "$ICLOUD_SYNC" ]]; then
     if [[ "$DRY_RUN" == true ]]; then
         dry "Would sync configs and docs to iCloud"
     else
         bash "$ICLOUD_SYNC" && success "iCloud sync complete" || {
-            fail "iCloud sync failed (non-fatal, continuing)"
+            failed "iCloud sync failed"
         }
     fi
 else
-    skip "scripts/icloud-sync.sh not found"
+    failed "scripts/icloud-sync.sh not found or not executable"
 fi
 
 # ============================================================================
@@ -523,6 +611,8 @@ echo ""
 echo -e "\033[1;34m════════════════════════════════════════\033[0m"
 if [[ "$DRY_RUN" == true ]]; then
     echo -e "\033[1;35m  Dry Run Complete! (no changes made)\033[0m"
+elif [[ -n "$FAILED_STEPS" ]]; then
+    echo -e "\033[1;31m  Mac Setup finished with failed steps\033[0m"
 else
     echo -e "\033[1;32m  Mac Setup Complete!\033[0m"
 fi
@@ -530,6 +620,16 @@ echo -e "\033[1;34m════════════════════�
 echo ""
 echo "  Tools verified: ${pass_count} passed, ${fail_count} failed"
 echo ""
+if [[ -n "$FAILED_STEPS" ]]; then
+    echo "  Failed steps (fix the cause, then run ./setup.sh again; that writes the"
+    echo "  macOS settings again and may upgrade Homebrew packages):"
+    echo -e "$FAILED_STEPS"
+fi
+if [[ "$DRY_RUN" != true && -L "$HOME/.zshrc" ]]; then
+    echo "  Your ~/.zshrc is now a file in this Git clone. Put private lines, such as"
+    echo "  API keys, in ~/.zshrc.local instead."
+    echo ""
+fi
 echo "  Next steps:"
 echo "    1. Restart your terminal (or run: source ~/.zshrc)"
 echo "    2. Add your SSH key to GitHub: https://github.com/settings/keys"
@@ -543,3 +643,7 @@ echo "    6. Run ./tests/verify.sh for comprehensive verification"
 echo "    7. Walk through tests/checklist.md for manual checks"
 echo "    8. Import Raycast/Rectangle/Stats configs from iCloud backup"
 echo ""
+
+if [[ -n "$FAILED_STEPS" ]]; then
+    exit 1
+fi

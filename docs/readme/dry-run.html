@@ -1,0 +1,47 @@
+<!doctype html>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width">
+<title>setup.sh dry run, phases 1 to 11</title>
+<style>
+:root{--bg:#fff;--fg:#14181d;--dim:#545d68;--b:#0b5cad;--g:#187547;--y:#8a6100;--r:#b3261e;--m:#ad2f6e}
+@media(prefers-color-scheme:dark){:root{--bg:#10151c;--fg:#eef1f5;--dim:#a2adba;--b:#62b0f5;--g:#5fd39a;--y:#e9bd4f;--r:#ff8a80;--m:#f48fc0}}
+body{margin:0;background:var(--bg)}
+pre{margin:0;padding:18px 20px;background:var(--bg);color:var(--fg);font:14px/1.45 ui-monospace,Menlo,monospace;white-space:pre-wrap;overflow-wrap:break-word}
+.b{color:var(--b);font-weight:700}.g{color:var(--g)}.y{color:var(--y)}.r{color:var(--r)}.m{color:var(--m)}.d{color:var(--dim)}
+</style>
+<pre class="term"><span class="d">$ ./setup.sh --dry-run</span>
+
+<span class="b">[Phase 1/18]</span> Installing Xcode CLI tools...
+  <span class="y">→</span> Xcode CLI tools installed (already done, skipping)
+
+<span class="b">[Phase 2/18]</span> Installing Homebrew...
+  <span class="m">[dry-run]</span> Would install Homebrew
+
+<span class="b">[Phase 3/18]</span> Installing Homebrew packages (Brewfile)...
+  <span class="m">[dry-run]</span> Would install 50 formulae, 40 casks, 30 App Store apps (and upgrade listed ones already installed)
+
+<span class="b">[Phase 4/18]</span> Verifying Mac App Store apps...
+  <span class="r">✗</span> mas CLI not installed yet (Phase 3 installs it)
+
+<span class="b">[Phase 5/18]</span> Installing Claude Code...
+  <span class="m">[dry-run]</span> Would install Claude Code via npm
+
+<span class="b">[Phase 6/18]</span> Installing uv...
+  <span class="m">[dry-run]</span> Would install uv
+
+<span class="b">[Phase 7/18]</span> Installing Bun...
+  <span class="m">[dry-run]</span> Would install Bun
+
+<span class="b">[Phase 8/18]</span> Pulling Ollama models...
+  <span class="m">[dry-run]</span> Would pull Ollama models (five, about 39 GB in total)
+
+<span class="b">[Phase 9/18]</span> Configuring Git and SSH...
+  <span class="m">[dry-run]</span> Would configure Git and SSH
+
+<span class="b">[Phase 10/18]</span> Applying macOS defaults...
+  <span class="m">[dry-run]</span> Would apply macOS defaults
+
+<span class="b">[Phase 11/18]</span> Symlinking configuration files...
+  <span class="m">[dry-run]</span> Would link .zshrc
+  <span class="m">[dry-run]</span> Would link config
+  <span class="m">[dry-run]</span> Would link starship.toml
+  <span class="m">[dry-run]</span> Would install Ollama LaunchAgent</pre>

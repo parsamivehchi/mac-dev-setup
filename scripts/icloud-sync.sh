@@ -2,7 +2,7 @@
 set -euo pipefail
 
 # ============================================================================
-# iCloud Sync — Mirror configs & docs to iCloud Drive
+# iCloud Sync - Mirror configs & docs to iCloud Drive
 #
 # Syncs lightweight config files and knowledge base docs to:
 #   ~/Library/Mobile Documents/com~apple~CloudDocs/@ BACKUPS & CONFIGURATIONS/mac-setup-mirror/
@@ -97,12 +97,17 @@ for doc in dependencies.md configs-map.md apps-inventory.md rebuild-guide.md; do
     fi
 done
 
+# The repo this copy came from; any user name or token in the address is dropped
+REPO_PAGE="$(git -C "$PROJECT_DIR" remote get-url origin 2>/dev/null || true)"
+REPO_PAGE="$(sed -e 's#^git@github\.com:#https://github.com/#' -e 's#//[^/@]*@#//#' -e 's#\.git$##' <<<"$REPO_PAGE")"
+[[ -n "$REPO_PAGE" ]] || REPO_PAGE="https://github.com/parsamivehchi/mac-dev-setup"
+
 # --- Write sync metadata ----------------------------------------------------
 
 cat > "$MIRROR_DIR/SYNC_INFO.txt" <<EOF
 Last synced: $TIMESTAMP
 Source: $PROJECT_DIR
-GitHub: https://github.com/YOUR_USERNAME/mac-dev-setup
+GitHub: $REPO_PAGE
 
 This is a read-only mirror. Edit the source files in the git repo,
 then run scripts/icloud-sync.sh to update this mirror.

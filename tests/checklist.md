@@ -4,8 +4,8 @@ Run through these after `setup.sh`, `restore.sh`, and `verify.sh` complete.
 
 ## Terminal & Shell
 
-- [ ] Open Ghostty — verify font (JetBrains Mono), dark theme, padding
-- [ ] Starship prompt shows — git branch, node version, python version
+- [ ] Open Ghostty - verify font (JetBrains Mono), dark theme, padding
+- [ ] Starship prompt shows - git branch, node version, python version
 - [ ] `z` (zoxide) jumps to recent directories
 - [ ] `ll` (eza alias) shows colored file listing
 - [ ] `cat` (bat alias) shows syntax highlighting

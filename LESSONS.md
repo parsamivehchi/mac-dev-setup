@@ -6,10 +6,10 @@
 `git log '@{u}..HEAD' 2>/dev/null | wc -l` will kill the entire script if the git command fails, even with `2>/dev/null`, because `pipefail` propagates the leftmost non-zero exit. Fix: capture output with `|| true` first, then process.
 
 ```bash
-# BAD — kills script if no upstream
+# BAD - kills script if no upstream
 UNPUSHED=$(git log --oneline '@{u}..HEAD' 2>/dev/null | wc -l)
 
-# GOOD — safe with pipefail
+# GOOD - safe with pipefail
 UNPUSHED=$(git log --oneline '@{u}..HEAD' 2>/dev/null || true)
 [[ -n "$UNPUSHED" ]] && COUNT=$(echo "$UNPUSHED" | wc -l)
 ```
@@ -18,10 +18,10 @@ UNPUSHED=$(git log --oneline '@{u}..HEAD' 2>/dev/null || true)
 Brewfile lines like `brew "ffmpeg"  # Media processing` break naive sed. Use `[^"]*` instead of `.*` to stop at the closing quote.
 
 ```bash
-# BAD — captures everything including comment
+# BAD - captures everything including comment
 sed 's/brew "\(.*\)"/\1/'
 
-# GOOD — stops at closing quote
+# GOOD - stops at closing quote
 sed 's/brew "\([^"]*\)".*/\1/'
 ```
 
@@ -53,10 +53,10 @@ Without `git config --global user.name`, git auto-detects from the system hostna
 `installed_plugins.json` contained hardcoded home directory paths in `installPath` fields. Always grep for username/email/paths before making a repo public.
 
 ### What NOT to commit
-- `backups/` — contains encrypted secrets, project data
-- `audit_report_*.txt` — contains system info, paths, secret locations
-- `.env` files — API keys
-- `*.enc` — encrypted files (useless without passphrase, but still sensitive)
+- `backups/` - contains encrypted secrets, project data
+- `audit_report_*.txt` - contains system info, paths, secret locations
+- `.env` files - API keys
+- `*.enc` - encrypted files (useless without passphrase, but still sensitive)
 
 ## GitHub
 
@@ -81,4 +81,4 @@ gh api repos/OWNER/REPO/pages -X POST \
 `screencapture` requires Screen Recording permission. CLI tools like Claude Code don't have this by default, so `screencapture -x` fails with "could not create image from display".
 
 ### App Store sign-in detection
-`mas account` returns "not signed in" or the email. On newer macOS versions, detection can be unreliable — the App Store may be signed in but `mas account` still reports otherwise.
+`mas account` returns "not signed in" or the email. On newer macOS versions, detection can be unreliable - the App Store may be signed in but `mas account` still reports otherwise. Current `mas` has no `account` command, so `setup.sh` no longer checks.
