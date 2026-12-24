@@ -33,7 +33,8 @@ if [[ ! -d "$GIT_DIR" ]]; then
   exit 0
 fi
 
-if xattr -l "$GIT_DIR" 2>/dev/null | grep -q "com.apple.fileprovider.ignore"; then
+ATTRS="$(xattr -l "$GIT_DIR" 2>/dev/null || true)"
+if grep -q "com.apple.fileprovider.ignore" <<<"$ATTRS"; then
   echo "Already excluded from iCloud: $GIT_DIR"
 else
   xattr -w com.apple.fileprovider.ignore#P 1 "$GIT_DIR"

@@ -92,6 +92,7 @@ check "ghostty config is symlink" test -L "$HOME/.config/ghostty/config"
 # --- Claude Code -------------------------------------------------------------
 header "Claude Code"
 
+# shellcheck disable=SC2088  # the tilde is only a label
 check "~/.claude exists" test -d "$HOME/.claude"
 check "settings.json exists" test -f "$HOME/.claude/settings.json"
 check_warn "plugins metadata exists" test -f "$HOME/.claude/plugins/installed_plugins.json"
@@ -99,6 +100,7 @@ check_warn "plugins metadata exists" test -f "$HOME/.claude/plugins/installed_pl
 # --- SSH Key -----------------------------------------------------------------
 header "SSH"
 
+# shellcheck disable=SC2088
 check "~/.ssh exists" test -d "$HOME/.ssh"
 check_warn "SSH key exists" test -f "$HOME/.ssh/id_ed25519" -o -f "$HOME/.ssh/id_rsa"
 
@@ -111,7 +113,7 @@ check_warn "Ollama service responding" ollama list
 header "Editor Extensions"
 
 if command -v code &>/dev/null; then
-    VSCODE_EXT=$(code --list-extensions 2>/dev/null | wc -l | tr -d ' ')
+    VSCODE_EXT=$( (code --list-extensions 2>/dev/null || true) | wc -l | tr -d ' ')
     if [[ "$VSCODE_EXT" -gt 10 ]]; then
         echo -e "  \033[1;32m✓\033[0m VS Code: ${VSCODE_EXT} extensions"
         ((PASS++)) || true
@@ -122,7 +124,7 @@ if command -v code &>/dev/null; then
 fi
 
 if command -v cursor &>/dev/null; then
-    CURSOR_EXT=$(cursor --list-extensions 2>/dev/null | wc -l | tr -d ' ')
+    CURSOR_EXT=$( (cursor --list-extensions 2>/dev/null || true) | wc -l | tr -d ' ')
     if [[ "$CURSOR_EXT" -gt 10 ]]; then
         echo -e "  \033[1;32m✓\033[0m Cursor: ${CURSOR_EXT} extensions"
         ((PASS++)) || true

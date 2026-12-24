@@ -13,8 +13,9 @@ REPORT_FILE="${SCRIPT_DIR}/audit_report_${TIMESTAMP}.txt"
 
 # Counters
 TOTAL_CHECKS=0
-COVERED=0
 UNCOVERED=0
+# Stays empty when Homebrew is missing (used again in section 5)
+INSTALLED_CASKS=""
 
 # --- Helpers ----------------------------------------------------------------
 
@@ -57,8 +58,8 @@ info "Disk:      $(df -h / | awk 'NR==2 {print $4 " free of " $2}')"
 header "2. Homebrew Formulae"
 
 if command -v brew &>/dev/null; then
-    INSTALLED_FORMULAE=$(brew leaves | sort)
-    BREWFILE_FORMULAE=$(grep '^brew ' "${SCRIPT_DIR}/Brewfile" 2>/dev/null | sed 's/brew "\([^"]*\)".*/\1/' | sort)
+    INSTALLED_FORMULAE=$( (brew leaves || true) | sort)
+    BREWFILE_FORMULAE=$( (grep '^brew ' "${SCRIPT_DIR}/Brewfile" 2>/dev/null || true) | sed 's/brew "\([^"]*\)".*/\1/' | sort)
 
     IN_BREWFILE_NOT_INSTALLED=$(comm -23 <(echo "$BREWFILE_FORMULAE") <(echo "$INSTALLED_FORMULAE"))
     INSTALLED_NOT_IN_BREWFILE=$(comm -13 <(echo "$BREWFILE_FORMULAE") <(echo "$INSTALLED_FORMULAE"))
@@ -99,8 +100,8 @@ fi
 header "3. Homebrew Casks"
 
 if command -v brew &>/dev/null; then
-    INSTALLED_CASKS=$(brew list --cask 2>/dev/null | sort)
-    BREWFILE_CASKS=$(grep '^cask ' "${SCRIPT_DIR}/Brewfile" 2>/dev/null | sed 's/cask "\([^"]*\)".*/\1/' | sort)
+    INSTALLED_CASKS=$( (brew list --cask 2>/dev/null || true) | sort)
+    BREWFILE_CASKS=$( (grep '^cask ' "${SCRIPT_DIR}/Brewfile" 2>/dev/null || true) | sed 's/cask "\([^"]*\)".*/\1/' | sort)
 
     CASKS_INSTALLED_NOT_IN_BREWFILE=$(comm -13 <(echo "$BREWFILE_CASKS") <(echo "$INSTALLED_CASKS"))
     CASKS_IN_BOTH=$(comm -12 <(echo "$BREWFILE_CASKS") <(echo "$INSTALLED_CASKS"))
@@ -130,7 +131,7 @@ fi
 header "4. Mac App Store Apps"
 
 if command -v mas &>/dev/null; then
-    MAS_INSTALLED=$(mas list 2>/dev/null | sort)
+    MAS_INSTALLED=$( (mas list 2>/dev/null || true) | sort)
     MAS_COUNT=$(echo "$MAS_INSTALLED" | grep -c . || true)
     BREWFILE_MAS=$(grep '^mas ' "${SCRIPT_DIR}/Brewfile" 2>/dev/null || true)
     BREWFILE_MAS_COUNT=$(echo "$BREWFILE_MAS" | grep -c . || true)
@@ -161,13 +162,13 @@ header "5. Apps Not Managed by Homebrew or App Store"
 # Get lists of managed apps
 MAS_APPS=""
 if command -v mas &>/dev/null; then
-    MAS_APPS=$(mas list 2>/dev/null | sed 's/^[0-9]* *//' | sed 's/ *(.*//' | sort -u)
+    MAS_APPS=$( (mas list 2>/dev/null || true) | sed 's/^[0-9]* *//' | sed 's/ *(.*//' | sort -u)
 fi
 
 # Get cask names from Brewfile (these are managed even if not yet installed)
-BREWFILE_CASK_NAMES=$(grep '^cask ' "${SCRIPT_DIR}/Brewfile" 2>/dev/null | sed 's/cask "\([^"]*\)".*/\1/' | sort)
+BREWFILE_CASK_NAMES=$( (grep '^cask ' "${SCRIPT_DIR}/Brewfile" 2>/dev/null || true) | sed 's/cask "\([^"]*\)".*/\1/' | sort)
 # Get mas app names from Brewfile
-BREWFILE_MAS_NAMES=$(grep '^mas ' "${SCRIPT_DIR}/Brewfile" 2>/dev/null | sed 's/mas "\([^"]*\)".*/\1/' | sort)
+BREWFILE_MAS_NAMES=$( (grep '^mas ' "${SCRIPT_DIR}/Brewfile" 2>/dev/null || true) | sed 's/mas "\([^"]*\)".*/\1/' | sort)
 
 ALL_APPS=$(ls /Applications/ 2>/dev/null | sed 's/\.app$//' | sort)
 SYSTEM_APPS="Safari|Utilities|SF Symbols|Developer"
@@ -175,17 +176,17 @@ SYSTEM_APPS="Safari|Utilities|SF Symbols|Developer"
 MANUAL_COUNT=0
 while IFS= read -r app; do
     [[ -z "$app" ]] && continue
-    echo "$app" | grep -qE "^(${SYSTEM_APPS})$" && continue
+    grep -qE "^(${SYSTEM_APPS})$" <<<"$app" && continue
 
     # Check if managed by mas
-    echo "$MAS_APPS" | grep -qi "^${app}$" 2>/dev/null && continue
-    echo "$BREWFILE_MAS_NAMES" | grep -qi "^${app}$" 2>/dev/null && continue
+    grep -qi "^${app}$" 2>/dev/null <<<"$MAS_APPS" && continue
+    grep -qi "^${app}$" 2>/dev/null <<<"$BREWFILE_MAS_NAMES" && continue
 
     # Check if managed by brew cask (fuzzy: lowercase, dashes)
     APP_SLUG=$(echo "$app" | tr '[:upper:]' '[:lower:]' | tr ' ' '-')
-    echo "$BREWFILE_CASK_NAMES" | grep -qi "^${APP_SLUG}$" 2>/dev/null && continue
+    grep -qi "^${APP_SLUG}$" 2>/dev/null <<<"$BREWFILE_CASK_NAMES" && continue
     # Also check installed casks
-    echo "$INSTALLED_CASKS" | grep -qi "^${APP_SLUG}$" 2>/dev/null && continue
+    grep -qi "^${APP_SLUG}$" 2>/dev/null <<<"$INSTALLED_CASKS" && continue
 
     info "$app  (not in Brewfile)"
     ((MANUAL_COUNT++)) || true

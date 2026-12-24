@@ -13,8 +13,8 @@ models=(
 )
 
 if ! command -v ollama &>/dev/null; then
-    echo "  Ollama is not installed — skipping model pulls."
-    exit 0
+    echo "  Ollama is not installed, so no models were pulled."
+    exit 1
 fi
 
 # Start Ollama in the background if it is not already running
@@ -28,9 +28,19 @@ else
     STARTED_OLLAMA=false
 fi
 
+# Stop the server on any exit if this script started it
+stop_ollama() {
+    if [[ "$STARTED_OLLAMA" == "true" ]]; then
+        kill "$OLLAMA_PID" 2>/dev/null || true
+    fi
+}
+trap stop_ollama EXIT
+
+FAILED=0
 for model in "${models[@]}"; do
     # Check if model is already pulled by listing local models
-    if ollama list 2>/dev/null | grep -q "^${model}"; then
+    present="$(ollama list 2>/dev/null || true)"
+    if grep -q "^${model}" <<<"$present"; then
         echo -e "  \033[1;33m→\033[0m ${model} (already pulled, skipping)"
     else
         echo -e "  Pulling ${model}..."
@@ -38,11 +48,9 @@ for model in "${models[@]}"; do
             echo -e "  \033[1;32m✓\033[0m ${model} pulled"
         else
             echo -e "  \033[1;31m✗\033[0m Failed to pull ${model}"
+            FAILED=1
         fi
     fi
 done
 
-# Stop Ollama if we started it
-if [[ "$STARTED_OLLAMA" == "true" ]]; then
-    kill "$OLLAMA_PID" 2>/dev/null || true
-fi
+exit "$FAILED"

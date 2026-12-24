@@ -5,7 +5,7 @@ set -euo pipefail
 # Bootstrap — One-liner entry point for fresh Mac setup
 #
 # Usage (public repo):
-#   curl -fsSL https://raw.githubusercontent.com/YOUR_USERNAME/mac-dev-setup/main/bootstrap.sh | bash
+#   curl -fsSL https://raw.githubusercontent.com/parsamivehchi/mac-dev-setup/main/bootstrap.sh | bash
 #
 # Usage (private repo):
 #   1. Install Xcode CLI tools: xcode-select --install
@@ -13,12 +13,14 @@ set -euo pipefail
 #   3. eval "$(/opt/homebrew/bin/brew shellenv)"
 #   4. brew install gh git
 #   5. gh auth login
-#   6. gh repo clone YOUR_USERNAME/mac-dev-setup ~/mac-dev-setup
+#   6. gh repo clone parsamivehchi/mac-dev-setup ~/mac-dev-setup
 #   7. cd ~/mac-dev-setup && ./setup.sh
 # ============================================================================
 
-# >>> CUSTOMIZE: Replace with your GitHub repo URL <<<
-REPO_URL="https://github.com/YOUR_USERNAME/mac-dev-setup.git"
+# A fork sets REPO_SLUG=owner/name (or edits this line)
+REPO_SLUG="${REPO_SLUG:-parsamivehchi/mac-dev-setup}"
+REPO_URL="https://github.com/${REPO_SLUG}.git"
+BREW_BIN="${BREW_BIN:-/opt/homebrew/bin/brew}"
 INSTALL_DIR="$HOME/mac-dev-setup"
 
 echo ""
@@ -47,9 +49,20 @@ if command -v brew &>/dev/null; then
     echo "  Already installed."
 else
     echo "  Installing Homebrew..."
-    /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"
-    if [[ -f /opt/homebrew/bin/brew ]]; then
-        eval "$(/opt/homebrew/bin/brew shellenv)"
+    # Assigned first: a failed download stops here instead of running nothing
+    installer="$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"
+    # "curl | bash" uses stdin for this script, so questions are read from the terminal
+    if [[ ! -t 0 ]] && (: </dev/tty) 2>/dev/null; then
+        /bin/bash -c "$installer" </dev/tty
+    else
+        /bin/bash -c "$installer"
+    fi
+    if [[ -x "$BREW_BIN" ]]; then
+        eval "$("$BREW_BIN" shellenv)"
+    fi
+    if ! command -v brew &>/dev/null; then
+        echo "  Homebrew was not installed." >&2
+        exit 1
     fi
     echo "  Installed."
 fi
@@ -81,7 +94,7 @@ else
         echo ""
         echo "    brew install gh"
         echo "    gh auth login"
-        echo "    gh repo clone YOUR_USERNAME/mac-dev-setup $INSTALL_DIR"
+        echo "    gh repo clone $REPO_SLUG $INSTALL_DIR"
         echo "    cd $INSTALL_DIR && ./setup.sh"
         echo ""
         exit 1
@@ -93,4 +106,7 @@ echo "Starting setup..."
 echo ""
 cd "$INSTALL_DIR"
 chmod +x setup.sh
+if [[ ! -t 0 ]] && (: </dev/tty) 2>/dev/null; then
+    exec ./setup.sh "$@" </dev/tty
+fi
 exec ./setup.sh "$@"

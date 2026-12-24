@@ -23,6 +23,14 @@ ok() { echo -e "  \033[1;32m✓\033[0m $1"; }
 warn() { echo -e "  \033[1;33m!\033[0m $1"; }
 fail() { echo -e "  \033[1;31m✗\033[0m $1"; }
 info() { echo -e "  \033[0;37m·\033[0m $1"; }
+skip() { echo -e "  \033[1;33m→\033[0m $1 (skipping)"; }
+
+FAILED=0
+failed() { fail "$1"; FAILED=1; }
+
+# Decrypted archives never stay on disk, however the script ends
+TMPFILE=""
+trap '[[ -z "$TMPFILE" ]] || rm -f "$TMPFILE"' EXIT
 
 # ============================================================================
 # Validate backup
@@ -66,11 +74,11 @@ header "1. Verifying Backup Integrity"
 
 MANIFEST="$BACKUP_DIR/manifest.json"
 if [[ -f "$MANIFEST" ]]; then
-    VERIFY_RESULT=$(python3 -c "
+    if VERIFY_RESULT=$(python3 -c "
 import json, hashlib, os, sys
 
-manifest = json.load(open('$MANIFEST'))
-backup_dir = '$BACKUP_DIR'
+manifest = json.load(open(sys.argv[1]))
+backup_dir = sys.argv[2]
 errors = 0
 checked = 0
 
@@ -91,13 +99,14 @@ if errors > 0:
     sys.exit(1)
 else:
     print(f'  All {checked} files verified OK')
-" 2>&1) || {
+" "$MANIFEST" "$BACKUP_DIR" 2>&1); then
+        ok "$VERIFY_RESULT"
+    else
         fail "Backup integrity check failed:"
         echo "$VERIFY_RESULT"
-        read -rp "  Continue anyway? [y/N] " CONFIRM
-        [[ ! "$CONFIRM" =~ ^[Yy] ]] && exit 1
-    }
-    ok "$VERIFY_RESULT"
+        read -rp "  Continue anyway? [y/N] " CONFIRM || CONFIRM=""
+        [[ "$CONFIRM" =~ ^[Yy] ]] || exit 1
+    fi
 else
     warn "No manifest.json found — skipping integrity check"
 fi
@@ -108,8 +117,11 @@ fi
 header "2. Restoring Claude Code"
 
 if [[ -d "$BACKUP_DIR/claude" ]]; then
-    bash "${SCRIPT_DIR}/scripts/restore_claude.sh" "$BACKUP_DIR"
-    ok "Claude Code restore complete"
+    if bash "${SCRIPT_DIR}/scripts/restore_claude.sh" "$BACKUP_DIR"; then
+        ok "Claude Code restore complete"
+    else
+        failed "Claude Code restore was not complete"
+    fi
 else
     info "No Claude backup found, skipping"
 fi
@@ -120,8 +132,11 @@ fi
 header "3. Restoring Editors"
 
 if [[ -d "$BACKUP_DIR/editors" ]]; then
-    bash "${SCRIPT_DIR}/scripts/restore_editors.sh" "$BACKUP_DIR"
-    ok "Editor restore complete"
+    if bash "${SCRIPT_DIR}/scripts/restore_editors.sh" "$BACKUP_DIR"; then
+        ok "Editor restore complete"
+    else
+        failed "Editor restore was not complete"
+    fi
 else
     info "No editor backup found, skipping"
 fi
@@ -132,8 +147,11 @@ fi
 header "4. Restoring Raycast"
 
 if [[ -d "$BACKUP_DIR/raycast" ]]; then
-    bash "${SCRIPT_DIR}/scripts/restore_raycast.sh" "$BACKUP_DIR"
-    ok "Raycast restore complete"
+    if bash "${SCRIPT_DIR}/scripts/restore_raycast.sh" "$BACKUP_DIR"; then
+        ok "Raycast restore complete"
+    else
+        failed "Raycast restore was not complete"
+    fi
 else
     info "No Raycast backup found, skipping"
 fi
@@ -156,20 +174,25 @@ if [[ -d "$PROJECT_BACKUP" ]]; then
     if [[ -f "$PROJECT_BACKUP/git_repos.txt" ]]; then
         echo ""
         info "Git repositories to clone:"
-        while IFS='|' read -r name remote branch; do
+        while IFS='|' read -r name remote _ <&3; do
             [[ "$name" == "#"* ]] && continue
             [[ -z "$name" ]] && continue
             TARGET="$HOME/Desktop/DEV/$name"
             if [[ -d "$TARGET" ]]; then
-                skip "$name (already exists)"
+                skip "$name already exists"
+            elif [[ "$remote" == "no-remote" ]]; then
+                skip "$name has no remote"
             else
-                read -rp "  Clone $name from $remote? [Y/n] " CONFIRM
+                read -rp "  Clone $name from $remote? [Y/n] " CONFIRM || CONFIRM="n"
                 if [[ ! "$CONFIRM" =~ ^[Nn] ]]; then
-                    git clone "$remote" "$TARGET" 2>/dev/null && \
-                        ok "Cloned $name" || warn "Failed to clone $name"
+                    if git clone "$remote" "$TARGET" </dev/null 2>/dev/null; then
+                        ok "Cloned $name"
+                    else
+                        failed "Failed to clone $name"
+                    fi
                 fi
             fi
-        done < "$PROJECT_BACKUP/git_repos.txt"
+        done 3< "$PROJECT_BACKUP/git_repos.txt"
     fi
 else
     info "No project data backup found, skipping"
@@ -190,21 +213,23 @@ if [[ -d "$SECRETS_BACKUP" ]]; then
         if openssl enc -aes-256-cbc -d -salt -pbkdf2 \
             -in "$SECRETS_BACKUP/env_files.tar.gz.enc" \
             -out "$TMPFILE" 2>/dev/null; then
-            tar xzf "$TMPFILE" -C / 2>/dev/null
-            rm -f "$TMPFILE"
-            ok "Restored .env files"
+            if tar xzf "$TMPFILE" -C /; then
+                ok "Restored .env files"
+            else
+                failed "Some .env files could not be unpacked"
+            fi
         else
-            rm -f "$TMPFILE"
-            fail "Decryption failed (wrong passphrase?)"
+            failed "Decryption failed (wrong passphrase?)"
         fi
+        rm -f "$TMPFILE"
     fi
 
     # SSH keys
     if [[ -f "$SECRETS_BACKUP/ssh_keys.tar.gz.enc" ]]; then
         echo ""
         if [[ -d "$HOME/.ssh" ]] && [[ -n "$(ls -A "$HOME/.ssh" 2>/dev/null)" ]]; then
-            warn "~/.ssh already has content"
-            read -rp "  Restore SSH keys anyway? [y/N] " CONFIRM
+            warn "${HOME}/.ssh already has content"
+            read -rp "  Restore SSH keys anyway? [y/N] " CONFIRM || CONFIRM="n"
         else
             CONFIRM="y"
         fi
@@ -215,16 +240,18 @@ if [[ -d "$SECRETS_BACKUP" ]]; then
             if openssl enc -aes-256-cbc -d -salt -pbkdf2 \
                 -in "$SECRETS_BACKUP/ssh_keys.tar.gz.enc" \
                 -out "$TMPFILE" 2>/dev/null; then
-                tar xzf "$TMPFILE" -C "$HOME" 2>/dev/null
-                chmod 700 "$HOME/.ssh"
-                chmod 600 "$HOME/.ssh"/id_* 2>/dev/null || true
-                chmod 644 "$HOME/.ssh"/*.pub 2>/dev/null || true
-                rm -f "$TMPFILE"
-                ok "Restored SSH keys with correct permissions"
+                if tar xzf "$TMPFILE" -C "$HOME"; then
+                    chmod 700 "$HOME/.ssh"
+                    chmod 600 "$HOME/.ssh"/id_* 2>/dev/null || true
+                    chmod 644 "$HOME/.ssh"/*.pub 2>/dev/null || true
+                    ok "Restored SSH keys with correct permissions"
+                else
+                    failed "SSH keys could not be unpacked"
+                fi
             else
-                rm -f "$TMPFILE"
-                fail "Decryption failed (wrong passphrase?)"
+                failed "Decryption failed (wrong passphrase?)"
             fi
+            rm -f "$TMPFILE"
         fi
     fi
 else
@@ -236,7 +263,11 @@ fi
 # ============================================================================
 echo ""
 echo -e "\033[1;34m════════════════════════════════════════\033[0m"
-echo -e "\033[1;32m  Restore Complete!\033[0m"
+if [[ "$FAILED" == 0 ]]; then
+    echo -e "\033[1;32m  Restore Complete!\033[0m"
+else
+    echo -e "\033[1;31m  Restore finished with failed steps (see above)\033[0m"
+fi
 echo -e "\033[1;34m════════════════════════════════════════\033[0m"
 echo ""
 echo "  Next steps:"
@@ -246,3 +277,4 @@ echo "    3. Open Claude Code — plugins will auto-download"
 echo "    4. Open VS Code/Cursor — verify extensions loaded"
 echo "    5. Open Raycast — re-import settings if needed"
 echo ""
+exit "$FAILED"

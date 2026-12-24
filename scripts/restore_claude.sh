@@ -46,13 +46,18 @@ fi
 
 # Memory files
 MEMORY_COUNT=0
+FAILED=0
 while IFS= read -r memdir; do
     [[ -z "$memdir" ]] && continue
-    REL_PATH="${memdir#$CLAUDE_BACKUP/}"
+    REL_PATH="${memdir#"$CLAUDE_BACKUP"/}"
     TARGET="$CLAUDE_DIR/$REL_PATH"
     mkdir -p "$TARGET"
-    cp -a "$memdir"/* "$TARGET/" 2>/dev/null || true
-    ((MEMORY_COUNT++)) || true
+    if cp -a "$memdir/." "$TARGET/"; then
+        ((MEMORY_COUNT++)) || true
+    else
+        warn "Could not copy ${REL_PATH}"
+        FAILED=1
+    fi
 done < <(find "$CLAUDE_BACKUP/projects" -name "memory" -type d 2>/dev/null)
 
 if [[ "$MEMORY_COUNT" -gt 0 ]]; then
@@ -62,7 +67,7 @@ fi
 # Per-project settings
 while IFS= read -r settings_file; do
     [[ -z "$settings_file" ]] && continue
-    REL_PATH="${settings_file#$CLAUDE_BACKUP/}"
+    REL_PATH="${settings_file#"$CLAUDE_BACKUP"/}"
     TARGET="$CLAUDE_DIR/$REL_PATH"
     mkdir -p "$(dirname "$TARGET")"
     if [[ -f "$TARGET" ]]; then
@@ -76,7 +81,7 @@ done < <(find "$CLAUDE_BACKUP/projects" -name "settings.local.json" 2>/dev/null)
 # Per-project CLAUDE.md
 while IFS= read -r claude_md; do
     [[ -z "$claude_md" ]] && continue
-    REL_PATH="${claude_md#$CLAUDE_BACKUP/}"
+    REL_PATH="${claude_md#"$CLAUDE_BACKUP"/}"
     TARGET="$CLAUDE_DIR/$REL_PATH"
     mkdir -p "$(dirname "$TARGET")"
     if [[ -f "$TARGET" ]]; then
@@ -89,3 +94,4 @@ done < <(find "$CLAUDE_BACKUP/projects" -name "CLAUDE.md" 2>/dev/null)
 
 echo ""
 echo "  Run 'claude' to trigger automatic plugin downloads."
+exit "$FAILED"
