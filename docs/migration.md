@@ -26,6 +26,6 @@ cd ~/mac-dev-setup                   # copy the backups/ folder here
 ./tests/verify.sh
 ```
 
-`restore.sh` checks the SHA-256 manifest first. **It writes `.env` files back to their original paths and overwrites what is there.** It asks before touching a `~/.ssh` that already has files. See [Known problems](../README.md#known-problems).
+`restore.sh` checks the SHA-256 manifest first. **It writes `.env` files back to their original paths and overwrites what is there.** It asks before touching a `~/.ssh` that already has files. If a step fails, it says so at the end and exits with an error.
 
 Then walk through [the manual checklist](../tests/checklist.md). Export Raycast, Rectangle and Stats settings from each app; the scripts cannot do all of that.

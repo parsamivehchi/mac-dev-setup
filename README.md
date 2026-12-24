@@ -4,7 +4,7 @@
 
 Bash scripts that set up a development Mac on Apple Silicon in 18 phases, and back it up and restore it when you move. They change system settings, shell files and installed software, so look first.
 
-> **Read [Known problems](#known-problems) before a real run.** Today the package phase installs nothing on a current Homebrew, and the run can stop before the end.
+> **Run the dry run first.** A real run installs about 120 packages and changes settings, and there is no uninstaller.
 
 <p align="center">
   <a href="docs/what-changes.md"><picture><source media="(prefers-color-scheme: dark) and (min-width: 1280px)" srcset="docs/readme/card-changes-dark.svg"><source media="(prefers-color-scheme: dark) and (max-width: 600px)" srcset="docs/readme/card-changes-phone-dark.svg"><source media="(prefers-color-scheme: dark)" srcset="docs/readme/card-changes-mid-dark.svg"><source media="(max-width: 600px)" srcset="docs/readme/card-changes-phone-light.svg"><source media="(max-width: 1279px)" srcset="docs/readme/card-changes-mid-light.svg"><img alt="What changes: Every phase and what it writes on your Mac. Read first. Read." src="docs/readme/card-changes-light.svg"></picture></a>
@@ -33,7 +33,7 @@ cd ~/mac-dev-setup
 ./setup.sh --dry-run
 ```
 
-The dry run prints what each phase would do and changes nothing. With the repository as it is, it stops at phase 16 ([why, and the one-line fix](#known-problems)).
+The dry run prints what each of the 18 phases would do and changes nothing. A mistyped option is refused, so it cannot turn into a real run.
 
 <p align="center">
   <a href="docs/what-changes.md">
@@ -60,9 +60,9 @@ Then read what you are about to run: [`setup.sh`](setup.sh), the [`Brewfile`](Br
 | 16 and 17 | Lists missing apps and checks the tools |
 | 18 | Copies configs and docs to iCloud Drive, if the expected folder exists |
 
-`./setup.sh --skip-restore` leaves out phases 12 to 15. The exact files and settings are in [What changes](docs/what-changes.md).
+`./setup.sh --skip-restore` leaves out phases 12 to 15. If a step fails, the run lists it at the end and exits with an error. The exact files and settings are in [What changes](docs/what-changes.md).
 
-**Your network:** the LaunchAgent starts Ollama on `0.0.0.0:11434`, so other devices on your network can reach it. To keep it on your Mac only, change that value to `127.0.0.1:11434` in `LaunchAgents/com.user.ollama.plist` before you run.
+**Your network:** Ollama listens on `127.0.0.1:11434`, so only your Mac can reach it. `./setup.sh --ollama-lan` opens it to other devices on your network. Ollama asks for no password, so use that only on a network you trust. A LaunchAgent installed by an earlier version of this kit is left as it is: setup points it out and says how to close it.
 
 ## Go back
 
@@ -72,18 +72,12 @@ The linked files live in this folder, so do not delete or move the clone while t
 
 ## Known problems
 
-Found by reading the scripts and running the safe parts on 2026-12-24, with Homebrew 7.0.22 and the system Bash of macOS.
+Still open on 2026-12-24. The scripts are tested with stand-in commands in a temporary home folder (`./tests/test-scripts.sh`, system Bash of macOS). **They have not had a real run on a fresh Mac since the last fixes.**
 
-1. **Phase 3 installs no packages.** `setup.sh` passes `--no-lock` to `brew bundle`, which current Homebrew rejects. The script then reports that the packages were installed. Until it is fixed, install Homebrew and the packages yourself before running `setup.sh`:
-   ```bash
-   for t in stripe/stripe-cli supabase/tap minicodemonkey/chief; do brew tap "$t"; done
-   brew trust stripe/stripe-cli supabase/tap minicodemonkey/chief
-   brew bundle --file=Brewfile
-   ```
-2. **The run stops at phase 16** while the `MANUAL_APPS` list in `setup.sh` is empty, so phases 17 and 18 do not run. Add one app name to the list.
-3. **The run stops at phase 9** if Git already has your name and email. Remove the "Keep current config?" block near the top of `scripts/git_config.sh`, which needs a newer Bash than macOS has.
-4. **`restore.sh` stops** when a repository from the backup already exists on disk, before it reaches the encrypted secrets.
-5. **The `curl` one-liner in `bootstrap.sh` is not ready.** It holds a `YOUR_USERNAME` placeholder for forks. Use the `git clone` commands above.
+1. **The `curl` one-liner in `bootstrap.sh` is untried on a new Mac.** Use the `git clone` commands above.
+2. **Phase 1 waits for ever** if you close the command line tools dialog without installing. Press Ctrl and C, then run setup again.
+3. **`audit.sh` can list a Brewfile formula as not installed** when another package brought it in.
+4. **Some shell aliases name models that setup does not download** (`cc-local-heavy` and `cc-local-tiny` use `gemma4`). Pull them yourself or edit `scripts/pull_models.sh`.
 
 ## Move to a new Mac
 
@@ -91,12 +85,13 @@ Found by reading the scripts and running the safe parts on 2026-12-24, with Home
 
 | Script | Purpose |
 |---|---|
-| `setup.sh` | The 18 phases (`--dry-run`, `--skip-restore`) |
+| `setup.sh` | The 18 phases (`--dry-run`, `--skip-restore`, `--ollama-lan`) |
 | `audit.sh` | Readiness report before a move |
 | `backup.sh` | Export configs and data, encrypt secrets (`--skip-secrets`, `--skip-projects`) |
 | `restore.sh` | Restore from a backup folder |
-| `bootstrap.sh` | Entry point for a fork: command line tools, Homebrew, clone, setup |
+| `bootstrap.sh` | One-file start: command line tools, Homebrew, clone, setup |
 | `tests/verify.sh` | Checks tools and apps after setup |
+| `tests/test-scripts.sh` | Tests every script without touching your Mac |
 | `scripts/icloud-sync.sh` | Mirror configs and docs to iCloud Drive |
 
 ## More

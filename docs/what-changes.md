@@ -1,6 +1,6 @@
 # What changes on your Mac
 
-This is what a real run of `./setup.sh` writes. `./setup.sh --dry-run` changes nothing. See also [Known problems](../README.md#known-problems) and [Go back](undo.md).
+This is what a real run of `./setup.sh` writes. `./setup.sh --dry-run` changes nothing. A step that fails is listed at the end and the run exits with an error. See also [Known problems](../README.md#known-problems) and [Go back](undo.md).
 
 ## Software (phases 1 to 8)
 
@@ -8,13 +8,13 @@ This is what a real run of `./setup.sh` writes. `./setup.sh --dry-run` changes n
 - Homebrew through its official install script, or `brew update` if present.
 - Your password is asked once and kept active for the length of the run.
 - Homebrew taps `stripe/stripe-cli`, `supabase/tap` and `minicodemonkey/chief` are added and marked as trusted.
-- Everything in the [Brewfile](../Brewfile) (see [Known problems](../README.md#known-problems) for why phase 3 currently fails).
+- Everything in the [Brewfile](../Brewfile).
 - Claude Code with `npm install -g`, uv with the installer from astral.sh, Bun with the installer from bun.sh.
 - Ollama models `qwen3-coder`, `qwen2.5-coder:14b`, `deepseek-r1:14b`, `llama3.2:3b` and `nomic-embed-text`.
 
 ## Git and SSH (phase 9)
 
-- Asks for your name and email if Git has none.
+- Asks for your name and email if Git has none, or if you choose not to keep them.
 - Sets globally: `init.defaultBranch main`, `pull.rebase true`, `core.editor "code --wait"`, `push.autoSetupRemote true`. Existing values are overwritten.
 - If `~/.ssh/id_ed25519` does not exist, makes it **with an empty passphrase** and adds it to the SSH agent. You can add one afterwards with `ssh-keygen -p -f ~/.ssh/id_ed25519`.
 
@@ -41,7 +41,7 @@ It also shows the `~/Library` folder, creates `~/Screenshots` and restarts the D
 
 A plain file in the way is renamed to `.bak` (an older `.bak` of the same name is overwritten). A link in the way is removed without a copy.
 
-The LaunchAgent runs `ollama serve` at login, restarts it if it quits, writes to `/tmp/ollama.log` and listens on `0.0.0.0:11434`, which other devices on your network can reach.
+The LaunchAgent runs `ollama serve` at login, restarts it if it quits, writes to `/tmp/ollama.log` and listens on `127.0.0.1:11434`, which only your Mac can reach. With `--ollama-lan` it listens on `0.0.0.0:11434` instead, with no password, for other devices on your network. An agent that is already there is not changed.
 
 The `zshrc` sets its own prompt, aliases and Ollama variables, reads `VERCEL_TOKEN` from your Keychain and colours each Ghostty pane. Note that `cc-skip` and the `cc-local` aliases run Claude Code **with permission prompts turned off**.
 

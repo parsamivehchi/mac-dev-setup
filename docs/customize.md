@@ -20,7 +20,7 @@
 3. `config/ghostty/config`: terminal looks and keys.
 4. `scripts/pull_models.sh`: which models to download.
 5. `scripts/macos_defaults.sh`: which settings to change.
-6. `bootstrap.sh` and `scripts/icloud-sync.sh`: put your GitHub name where they say `YOUR_USERNAME`.
+6. `bootstrap.sh`: set `REPO_SLUG` to your fork (`owner/name`). The iCloud note takes its address from the clone's `origin`.
 7. `setup.sh`: list the apps you install by hand in `MANUAL_APPS`.
 8. Keep API tokens in the Keychain, not in files:
    ```bash
