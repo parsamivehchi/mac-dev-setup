@@ -4,11 +4,11 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Mac Dev Setup - One command, eighteen phases, a whole Mac rebuilt</title>
-  <meta name="description" content="An idempotent 18-phase bootstrap for a fresh Apple Silicon Mac: 120 packages, config backup and restore with encrypted secrets, and a documented knowledge base.">
+  <meta name="description" content="An 18-phase bootstrap for a fresh Apple Silicon Mac: 120 packages, backup and restore with encrypted .env files and SSH keys, and written documentation.">
   <link rel="canonical" href="https://mivehchi.app/mac-setup">
   <meta property="og:type" content="website">
   <meta property="og:title" content="Mac Dev Setup - One command, eighteen phases">
-  <meta property="og:description" content="Idempotent 18-phase bootstrap for a fresh Apple Silicon Mac: 120 packages, encrypted backup and restore, and a documented knowledge base.">
+  <meta property="og:description" content="18-phase bootstrap for a fresh Apple Silicon Mac: 120 packages, backup and restore with encrypted secrets, and written documentation.">
   <meta property="og:url" content="https://mivehchi.app/mac-setup">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -42,7 +42,7 @@
       <div class="container">
         <div class="eyebrow">apple silicon / bootstrap + migration kit</div>
         <h1>One command. <span class="g">Eighteen phases.</span> A whole Mac, rebuilt.</h1>
-        <p class="lede">Eighteen idempotent phases install <strong>120 packages</strong>, restore your configs from an <strong>encrypted backup</strong>, verify the result, and leave behind a documented knowledge base. It goes beyond dotfiles into full disaster recovery for a development machine.</p>
+        <p class="lede">Eighteen phases install <strong>120 packages</strong>, change macOS settings, link your shell and terminal configs, and restore settings from a backup if you have one. <strong>.env files and SSH keys</strong> are encrypted in that backup. Run the dry run first.</p>
 
         <div class="terminal">
           <div class="term-bar">
@@ -51,12 +51,9 @@
             <button class="copy-btn" data-copy="boot">Copy</button>
           </div>
           <div class="term-body">
-            <pre><code id="boot"><span class="cm"># Clone and run</span>
+            <pre><code id="boot"><span class="cm"># Clone, then preview every phase. Changes nothing.</span>
 <span class="pr">$</span> git clone https://github.com/parsamivehchi/mac-dev-setup.git ~/mac-dev-setup
 <span class="pr">$</span> cd ~/mac-dev-setup
-<span class="pr">$</span> ./setup.sh
-
-<span class="cm"># Preview every phase first, change nothing</span>
 <span class="pr">$</span> ./setup.sh --dry-run <span class="cursor"></span></code></pre>
           </div>
         </div>
@@ -80,12 +77,13 @@
             </ul>
           </div>
           <div class="mcard">
-            <div class="big">7</div>
+            <div class="big">6</div>
             <h3>Config sets</h3>
             <p>Portable, no hardcoded usernames.</p>
             <ul>
               <li>zshrc, aliases, PATH</li>
               <li>Ghostty terminal</li>
+              <li>Starship prompt</li>
               <li>macOS defaults</li>
               <li>Git + SSH identity</li>
               <li>Ollama LaunchAgent</li>
@@ -111,7 +109,7 @@
       <div class="container">
         <div class="slabel">// setup.sh</div>
         <h2>The eighteen phases</h2>
-        <p class="sub">Each phase checks state before acting, so a re-run is safe. Types group the work: core, dev, llm, config, restore, verify, sync.</p>
+        <p class="sub">You can run setup again after a failed step. It keeps your files, but writes the macOS settings again and may upgrade Homebrew packages. Types group the work: core, dev, llm, config, restore, verify, sync.</p>
         <div class="phases">
           <div class="phase"><span class="num">01</span><span class="pname">Xcode CLI Tools</span><span class="ptype">core</span></div>
           <div class="phase"><span class="num">02</span><span class="pname">Homebrew</span><span class="ptype">core</span></div>
@@ -120,17 +118,17 @@
           <div class="phase"><span class="num">05</span><span class="pname">Claude Code</span><span class="ptype">dev</span></div>
           <div class="phase"><span class="num">06</span><span class="pname">uv (Python)</span><span class="ptype">dev</span></div>
           <div class="phase"><span class="num">07</span><span class="pname">Bun (JS)</span><span class="ptype">dev</span></div>
-          <div class="phase"><span class="num">08</span><span class="pname">Ollama Models</span><span class="ptype">llm</span></div>
+          <div class="phase"><span class="num">08</span><span class="pname">Ollama Models (about 39 GB)</span><span class="ptype">llm</span></div>
           <div class="phase"><span class="num">09</span><span class="pname">Git + SSH</span><span class="ptype">config</span></div>
           <div class="phase"><span class="num">10</span><span class="pname">macOS Defaults</span><span class="ptype">config</span></div>
           <div class="phase"><span class="num">11</span><span class="pname">Symlink Configs</span><span class="ptype">config</span></div>
           <div class="phase"><span class="num">12</span><span class="pname">Claude Code config restore</span><span class="ptype">restore</span></div>
           <div class="phase"><span class="num">13</span><span class="pname">Editor settings restore</span><span class="ptype">restore</span></div>
           <div class="phase"><span class="num">14</span><span class="pname">Raycast prefs restore</span><span class="ptype">restore</span></div>
-          <div class="phase"><span class="num">15</span><span class="pname">Project data restore</span><span class="ptype">restore</span></div>
+          <div class="phase"><span class="num">15</span><span class="pname">Clone listed repositories</span><span class="ptype">restore</span></div>
           <div class="phase"><span class="num">16</span><span class="pname">Manual app checklist</span><span class="ptype">verify</span></div>
-          <div class="phase"><span class="num">17</span><span class="pname">Verification (30+ tools)</span><span class="ptype">verify</span></div>
-          <div class="phase"><span class="num">18</span><span class="pname">iCloud config sync</span><span class="ptype">sync</span></div>
+          <div class="phase"><span class="num">17</span><span class="pname">Verification (29 tools)</span><span class="ptype">verify</span></div>
+          <div class="phase"><span class="num">18</span><span class="pname">iCloud config sync (optional)</span><span class="ptype">sync</span></div>
         </div>
       </div>
     </section>
@@ -140,7 +138,7 @@
       <div class="container">
         <div class="slabel">// migration workflow</div>
         <h2>From an old Mac to a new one</h2>
-        <p class="sub">Audit and back up the machine you are leaving, then clone, restore, and verify on the machine you are moving to.</p>
+        <p class="sub">Audit and back up the machine you are leaving, then clone, preview, set up, restore, and verify on the machine you are moving to.</p>
         <div class="migrate">
           <div class="mcol">
             <div class="mhead">On your old Mac</div>
@@ -148,8 +146,7 @@
               <pre><code><span class="pr">$</span> cd ~/mac-dev-setup
 <span class="pr">$</span> ./audit.sh          <span class="cm"># scan state</span>
 <span class="pr">$</span> ./backup.sh         <span class="cm"># encrypted secrets</span>
-<span class="pr">$</span> git add -A &amp;&amp; git commit
-<span class="pr">$</span> git push</code></pre>
+<span class="pr">$</span> git diff            <span class="cm"># read before any commit</span></code></pre>
             </div>
           </div>
           <div class="mcol">
@@ -157,13 +154,14 @@
             <div class="mbody">
               <pre><code><span class="pr">$</span> git clone &lt;repo&gt; ~/mac-dev-setup
 <span class="cm"># copy backups/ via AirDrop</span>
+<span class="pr">$</span> ./setup.sh --dry-run
 <span class="pr">$</span> ./setup.sh          <span class="cm"># 18 phases</span>
 <span class="pr">$</span> ./restore.sh backups/&lt;ts&gt;
 <span class="pr">$</span> ./tests/verify.sh</code></pre>
             </div>
           </div>
         </div>
-        <p class="migrate-note">Backups carry AES-256 encrypted secrets and a SHA-256 manifest that restore verifies before writing anything. The backups folder is gitignored and moves between machines over AirDrop, never through git.</p>
+        <p class="migrate-note">.env files under ~/Desktop/DEV and, if you say yes, SSH keys are encrypted with AES-256. The rest of the backup (settings, memory notes, Git config) is in clear. Restore checks a SHA-256 manifest first. Git ignores the backups folder: move it by AirDrop or a drive, never through a repository.</p>
       </div>
     </section>
 
@@ -171,22 +169,22 @@
     <section class="section" id="safety">
       <div class="container">
         <div class="slabel">// safety</div>
-        <h2>Safe to run, safe to re-run</h2>
+        <h2>Look before you run</h2>
         <div class="safety">
           <div class="scard">
-            <div class="tag">idempotent</div>
-            <h3>Every phase checks first</h3>
-            <p>Each phase inspects state before acting, so running setup twice does not double-install or clobber existing config.</p>
+            <div class="tag">run again</div>
+            <h3>Your files are kept</h3>
+            <p>A replaced config file is kept as .bak. A second run writes the macOS settings again and may upgrade packages. There is no uninstaller.</p>
           </div>
           <div class="scard">
             <div class="tag">dry-run</div>
             <h3>Preview before you commit</h3>
-            <p>Pass --dry-run to print exactly what each phase would do without touching the machine.</p>
+            <p>Pass --dry-run to print what each phase would do without touching the machine.</p>
           </div>
           <div class="scard">
             <div class="tag">secrets</div>
             <h3>Never commits backups</h3>
-            <p>The backups folder is gitignored and encrypted. Secrets live in the macOS Keychain, not in committed files.</p>
+            <p>Git ignores the backups folder. Only the .env and SSH key archives in it are encrypted. Keep API tokens in the macOS Keychain.</p>
           </div>
         </div>
       </div>
@@ -198,8 +196,7 @@
         <div class="slabel">// requirements</div>
         <h2>What you need</h2>
         <div class="reqs">
-          <span class="req">macOS <span class="m">13+</span></span>
-          <span class="req">Apple Silicon <span class="m">recommended</span></span>
+          <span class="req">Apple Silicon <span class="m">required</span></span>
           <span class="req">Admin privileges <span class="m">Homebrew, defaults</span></span>
           <span class="req">App Store sign-in <span class="m">for mas apps</span></span>
           <span class="req">Internet connection</span>

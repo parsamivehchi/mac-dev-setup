@@ -14,9 +14,18 @@ set -u
 SRC="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 SHELLCHECK="$(command -v shellcheck || true)"
 PYTHON="$(python3 -c 'import sys; print(sys.executable)')"
-T="$(cd "$(mktemp -d)" && pwd -P)"
+GIT_REAL="$(command -v git || true)"
+# A failed mktemp prints nothing, and cd "" stays in the current folder, which the
+# exit trap would then remove. So stop here unless a new folder really exists.
+T="$(mktemp -d)" || exit 1
+[[ -n "$T" && -d "$T" ]] || { echo "No temporary folder, so nothing was run." >&2; exit 1; }
+T="$(cd "$T" && pwd -P)"
 cleanup() {
-    if [[ "${KEEP:-0}" == 1 ]]; then echo "Kept: $T"; else rm -rf "$T"; fi
+    if [[ "${KEEP:-0}" == 1 ]]; then echo "Kept: $T"; return; fi
+    case "$T" in
+        ''|/|"$HOME"|"$SRC") echo "Not removing '$T'" >&2 ;;
+        *) rm -rf "$T" ;;
+    esac
 }
 trap cleanup EXIT
 
@@ -79,6 +88,7 @@ case "$name" in
         store="$HOME/.stubgit"
         if [[ "${1:-}" == config ]]; then
             mkdir -p "$store"
+            if [[ "${3:-}" == --includes ]]; then set -- "$1" "$2" "${@:4}"; fi
             if [[ $# -ge 4 ]]; then echo "$4" > "$store/$3"
             else [[ -f "$store/$3" ]] && cat "$store/$3" || exit 1; fi
         elif [[ "${1:-}" == clone ]]; then
@@ -127,7 +137,8 @@ STUB
 chmod +x "$T/stub"
 STUB_NAMES="brew bun chflags claude code cursor curl defaults git killall launchctl mas npm
 ollama open openssl osascript pgrep pkill scutil sleep softwareupdate ssh-add ssh-agent
-ssh-keygen sudo sw_vers sysctl uv xattr xcode-select"
+ssh-keygen sudo sw_vers sysctl uv xattr xcode-select
+bat btop deno eza fd ffmpeg fzf gh htop jq lazygit ncdu node pandoc rg starship stow tmux yq zoxide"
 for n in $STUB_NAMES; do ln -s "$T/stub" "$T/stubs/$n"; done
 
 # stubs_without name... : a second stub folder that lacks some commands
@@ -146,7 +157,7 @@ stubs_without() {
 
 new_repo() {
     local dir
-    dir="$(mktemp -d "$T/repo.XXXXXX")"
+    dir="$(mktemp -d "$T/repo.XXXXXX")" && [[ -d "$dir" ]] || return 1
     (cd "$SRC" && tar cf "$T/repo.tar" --exclude=.git --exclude=backups --exclude='audit_report_*' .)
     (cd "$dir" && tar xf "$T/repo.tar")
     echo "$dir"
@@ -154,7 +165,7 @@ new_repo() {
 
 new_home() {
     local h
-    h="$(mktemp -d "$T/home.XXXXXX")"
+    h="$(mktemp -d "$T/home.XXXXXX")" && [[ -d "$h" ]] || return 1
     mkdir -p "$h/Library/Preferences" "$h/Library/Application Support/Code/User" \
         "$h/Library/Application Support/Cursor/User" "$h/Library/Application Support/com.raycast.macos" \
         "$h/.claude/projects/p/memory" "$h/.claude/plugins" "$h/.ssh" \
@@ -234,6 +245,17 @@ else
     echo "  shellcheck not installed, skipped"
 fi
 
+section "this test script without a temporary folder"
+mkdir -p "$T/nomktemp" "$T/canary"
+printf '#!/bin/bash\nexit 1\n' > "$T/nomktemp/mktemp"
+chmod +x "$T/nomktemp/mktemp"
+echo keep > "$T/canary/keep"
+RC=0
+(cd "$T/canary" && env -i HOME="$T/canary" PATH="$T/nomktemp:$T/safe" /bin/bash "$SRC/tests/test-scripts.sh") \
+    >/dev/null 2>&1 || RC=$?
+assert "it stops when mktemp fails" test "$RC" != 0
+assert "it leaves the folder it was started from" grep -qx keep "$T/canary/keep"
+
 # --- backup.sh ---------------------------------------------------------------
 
 section "backup.sh"
@@ -277,6 +299,25 @@ R2="$(new_repo)"
 run_in "$H" "$T/stubs" '' "$R2/backup.sh"
 assert "backup with no answer on stdin still finishes" has "Backup Complete"
 
+H4="$(new_home)"
+rm -rf "$H4/Desktop/DEV"
+run_in "$H4" "$T/stubs" 'n\n' "$(new_repo)/backup.sh"
+assert "no project folder is warned about" has "NOT saved: ~/Desktop/DEV does not exist"
+assert "the warning is repeated in the summary" has "No repository list and no .env files were saved"
+H4="$(new_home)"
+rm -rf "$H4/Desktop/DEV/sample repo/.git"
+echo "LOCAL=1" > "$H4/Desktop/DEV/sample repo/.env.local"
+mv "$H4/Desktop/DEV" "$H4/projects"
+ln -s "$H4/projects" "$H4/Desktop/DEV"
+R5="$(new_repo)"
+run_in "$H4" "$T/stubs" 'n\n' "$R5/backup.sh"
+assert "a folder with no repository is warned about" has "No Git repository directly in ~/Desktop/DEV"
+assert ".env.local is taken, through a linked DEV folder" \
+    bash -c "tar tzf '$R5'/backups/*/secrets/env_files.tar.gz.enc | grep -qx 'Desktop/DEV/sample repo/.env.local'"
+run_in "$H4" "$T/stubs" '' "$R5/restore.sh" --help
+assert "restore --help prints usage" has "Usage: ./restore.sh"
+assert "restore --help exits 0" test "$RC" = 0
+
 # --- setup.sh, dry run -------------------------------------------------------
 
 section "setup.sh --dry-run"
@@ -287,6 +328,7 @@ for variant in with-brew bare; do
     before_repo="$(tree_state "$REPO")"
     run_in "$HD" "$S" '' "$REPO/setup.sh" --dry-run
     assert "dry run exits 0 ($variant)" test "$RC" = 0
+    refute "dry run does not say .zshrc was replaced ($variant)" has "is now a file in this Git clone"
     for n in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18; do
         assert "dry run reaches phase $n ($variant)" has "[Phase $n/18]"
     done
@@ -324,12 +366,14 @@ refute "brew bundle gets no --no-lock" called '--no-lock'
 assert "packages reported installed" has "Brewfile packages installed"
 assert "App Store apps are counted" has "1 App Store apps installed"
 assert "final banner says complete" has "Mac Setup Complete!"
+assert "the .zshrc warning is printed" has "is now a file in this Git clone"
 assert "empty manual app list is fine" has "All manual apps present"
 refute "no shell errors in real run" grep -qE 'unbound variable|command not found|bad substitution' "$OUT"
 assert "LaunchAgent listens on this Mac only" grep -qF '<string>127.0.0.1:11434</string>' "$HR/$PLIST"
 refute "LaunchAgent is not open to the network" grep -qF '0.0.0.0' "$HR/$PLIST"
 assert "Keep current config keeps the name" grep -qx "Sample Person" "$HR/.stubgit/user.name"
 assert "old .zshrc kept as .bak" grep -qx old "$HR/.zshrc.bak"
+assert "all tools found" has "29 passed, 0 failed"
 assert "iCloud mirror written" test -f "$HR/Library/Mobile Documents/com~apple~CloudDocs/@ BACKUPS & CONFIGURATIONS/mac-setup-mirror/zshrc"
 refute "no placeholder in the iCloud note" grep -rq YOUR_USERNAME "$HR/Library/Mobile Documents"
 assert "temporary files removed" test -z "$(ls -A "$T/tmp")"
@@ -382,6 +426,16 @@ run_in "$HN" "$T/stubs" '' "$REPO/setup.sh" --skip-restore
 assert "no Git identity and no input still reaches phase 18" has "[Phase 18/18]"
 assert "a missing identity is reported as a failed step" test "$RC" != 0
 
+HI="$(new_home)"
+set_identity "$HI"
+rm -rf "$HI/Library/Mobile Documents"
+for flags in --dry-run --skip-restore; do
+    run_in "$HI" "$T/stubs" '\n' "$REPO/setup.sh" "$flags"
+    assert "no iCloud folder: exit 0 ($flags)" test "$RC" = 0
+    assert "no iCloud folder: said to be skipped ($flags)" has "No iCloud backup folder"
+    refute "no iCloud folder: no sync claimed ($flags)" has "Would sync configs"
+done
+
 section "setup.sh, manual app list"
 R3="$(new_repo)"
 sed -i.orig 's/^MANUAL_APPS=($/MANUAL_APPS=( "No Such App"/' "$R3/setup.sh"
@@ -412,6 +466,38 @@ refute "failed launchctl is not reported as loaded" has "installed and loaded"
 expect_failure "launchctl fails"
 STUB_EXT_RC=1 run_in "$(new_home)" "$T/stubs" '\n\n' "$REPO/setup.sh"
 refute "failed extensions are not reported as restored" has "Editor settings restored"
+
+HT="$(new_home)"
+set_identity "$HT"
+run_in "$HT" "$(stubs_without jq)" '\n' "$REPO/setup.sh" --skip-restore
+assert "the missing tool is counted" has "28 passed, 1 failed"
+assert "the missing tool is a failed step" has "- 1 tools not found in PATH"
+expect_failure "a tool is missing"
+run_in "$HT" "$(stubs_without mas)" '\n' "$REPO/setup.sh" --skip-restore
+assert "missing mas is a failed step" has "- mas CLI not installed"
+expect_failure "mas is missing"
+R7="$(new_repo)"
+chmod -x "$R7/scripts/pull_models.sh"
+H7="$(new_home)"
+set_identity "$H7"
+run_in "$H7" "$T/stubs" '\n' "$R7/setup.sh" --skip-restore
+expect_failure "a helper script cannot be run"
+
+section "git_config.sh, real git with an included file"
+if [[ -n "$GIT_REAL" ]] && "$GIT_REAL" --version >/dev/null 2>&1; then
+    S="$(stubs_without git)"
+    ln -s "$GIT_REAL" "$S/git"
+    HG="$(new_home)"
+    printf '[include]\n\tpath = ~/.gitconfig.local\n' > "$HG/.gitconfig"
+    printf '[user]\n\tname = Included Name\n\temail = inc@example.com\n[core]\n\teditor = vim\n[pull]\n\trebase = false\n' \
+        > "$HG/.gitconfig.local"
+    run_in "$HG" "$S" '\n' "$REPO/scripts/git_config.sh"
+    assert "included identity is seen" has "Git already configured as: Included Name"
+    assert "included editor is kept" test "$(HOME="$HG" "$GIT_REAL" config --global --includes core.editor)" = vim
+    assert "included pull.rebase is kept" test "$(HOME="$HG" "$GIT_REAL" config --global --includes pull.rebase)" = false
+else
+    echo "  git not installed, skipped"
+fi
 
 section "setup.sh, nothing installed yet"
 S="$(stubs_without brew bun claude uv ollama)"

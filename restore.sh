@@ -80,7 +80,7 @@ restore_env() {
 # Validate backup
 # ============================================================================
 
-if [[ $# -lt 1 ]]; then
+if [[ $# -lt 1 || "$1" == -h || "$1" == --help ]]; then
     echo "Usage: ./restore.sh <backup_dir>"
     echo ""
     echo "Available backups:"
@@ -91,6 +91,7 @@ if [[ $# -lt 1 ]]; then
     else
         echo "  (none found)"
     fi
+    [[ $# -ge 1 ]] && exit 0
     exit 1
 fi
 

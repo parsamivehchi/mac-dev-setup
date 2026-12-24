@@ -323,7 +323,7 @@ header "10. Secrets & Keys"
 
 # .env files
 info "Searching for .env files in ~/Desktop/DEV..."
-ENV_FILES=$(find "$HOME/Desktop/DEV" -name ".env" -not -path "*/node_modules/*" -not -path "*/.venv/*" 2>/dev/null || true)
+ENV_FILES=$(find -H "$HOME/Desktop/DEV" \( -name ".env" -o -name ".env.*" \) -not -path "*/node_modules/*" -not -path "*/.venv/*" 2>/dev/null || true)
 if [[ -n "$ENV_FILES" ]]; then
     while IFS= read -r f; do
         warn "  $f"

@@ -12,7 +12,7 @@ Before starting, make sure you have the following ready:
 - **GitHub account** — for cloning the setup repo and private project repos
 - **API tokens to re-enter** — Vercel, Anthropic, Stripe, Supabase, etc.
 - **Wi-Fi password** — the Mac needs internet for every download step
-- **Power adapter** — the full install pulls 20+ GB; battery alone is risky
+- **Power adapter**: the Ollama models alone are about 39 GB, plus the apps; battery alone is risky
 - **Optional: backup archive** from `backup.sh` — enables config restoration (editor settings, Claude Code memory, Raycast preferences, SSH keys, `.env` files)
 - **Optional: Bitwarden/1Password vault access** — for retrieving passwords and tokens
 
@@ -36,7 +36,7 @@ After powering on the factory-reset Mac:
 
 7. **App Store verification** — Open the **App Store** app and confirm you are signed in. The `mas` CLI tool (installed in Phase 2) requires an active App Store session to install apps. If you skip this, 30 App Store apps will fail to install.
 
-8. **Connect to power** — Xcode Command Line Tools alone is 1+ GB. The full Brewfile pulls ~10 GB of formulae, casks, and App Store apps. Stay plugged in.
+8. **Connect to power**: Xcode Command Line Tools alone is 1+ GB. The full Brewfile pulls many GB of formulae, casks, and App Store apps, and the Ollama models add about 39 GB. Stay plugged in.
 
 9. **System Settings check** — Open System Settings and confirm:
    - iCloud Drive is syncing (Settings > Apple ID > iCloud > iCloud Drive)
@@ -55,6 +55,8 @@ This one-liner is **untried on a new Mac** (see [Known problems](../README.md#kn
 ```bash
 curl -fsSL https://raw.githubusercontent.com/parsamivehchi/mac-dev-setup/main/bootstrap.sh | bash
 ```
+
+It starts a **real run** of setup at once, with no question first. To only look, add `-s -- --dry-run` after `bash`.
 
 **What the bootstrap script does, step by step:**
 
@@ -121,17 +123,17 @@ You can run setup again if it was interrupted. A second run keeps your files, Gi
 | 5 | Claude Code | Installs the Claude Code CLI globally via `npm install -g @anthropic-ai/claude-code`. Requires Node.js (installed in Phase 3). | 30 sec |
 | 6 | uv | Installs `uv`, the fast Python package manager from Astral, via its official install script. | 10 sec |
 | 7 | Bun | Installs the Bun JavaScript runtime via its official install script. Bun is used for fast JS/TS tooling. | 10 sec |
-| 8 | Ollama Models | Runs `scripts/pull_models.sh` to pull 5 LLM models: `qwen3-coder:latest`, `qwen2.5-coder:14b`, `deepseek-r1:14b`, `llama3.2:3b`, and `nomic-embed-text`. Starts Ollama server if not running. Skips models already downloaded. | 5-30 min (depends on bandwidth; models total ~20 GB) |
+| 8 | Ollama Models | Runs `scripts/pull_models.sh` to pull 5 LLM models: `qwen3-coder:latest`, `qwen2.5-coder:14b`, `deepseek-r1:14b`, `llama3.2:3b`, and `nomic-embed-text`. Starts Ollama server if not running. Skips models already downloaded. | 5-30 min (depends on bandwidth; models total about 39 GB) |
 | 9 | Git + SSH | Runs `scripts/git_config.sh`. Prompts for name/email (if not already set), sets the Git defaults you have no value for (`defaultBranch=main`, `pull.rebase=true`, `push.autoSetupRemote=true`, editor=`code --wait`), generates an ed25519 SSH key if none exists, and prints the public key. | 1 min |
 | 10 | macOS Defaults | Runs `scripts/macos_defaults.sh`. Saves the current values once to `~/before-setup-<date>/`, then applies developer-friendly system preferences. See table below. Restarts Dock and Finder to apply changes. | <10 sec |
 | 11 | Symlink Configs | Links dotfiles from the repo into their expected locations. Backs up existing files as `*.bak` (dated if one is there) and notes the target of a replaced link. Also installs the Ollama LaunchAgent plist. Linked files: `.zshrc`, `ghostty/config`, `starship.toml` (optional). | <10 sec |
 | 12 | Claude Code Restore | Restores Claude Code settings, plugins metadata, and project memories from the most recent backup in `backups/`. Skipped if `--skip-restore` or no backup found. | <10 sec |
 | 13 | Editor Settings Restore | Restores VS Code and Cursor settings, keybindings, and extension lists from backup. Extensions are reinstalled from the saved list. Skipped if `--skip-restore` or no backup found. | 1-3 min |
 | 14 | Raycast Restore | Restores Raycast preferences plist from backup. Note: full Raycast config import still requires manual UI action. Skipped if `--skip-restore` or no backup found. | <10 sec |
-| 15 | Project Data Restore | Restores non-git project artifacts (project data archives) and clones git repos from the saved inventory. Skipped if `--skip-restore` or no backup found. | 1-5 min |
+| 15 | Project Data Restore | Clones the Git repositories listed in the newest backup into `~/Desktop/DEV/`. Skipped if `--skip-restore` or no backup found. | 1-5 min |
 | 16 | Manual App Checklist | Looks in `/Applications/` only for the apps you list in `MANUAL_APPS` in `setup.sh` (empty as shipped) and names the missing ones. Informational only - does not install anything. | <10 sec |
-| 17 | Verification | Checks that 30+ CLI tools are in `$PATH` (`git`, `gh`, `node`, `python3`, `uv`, `bun`, `ollama`, `claude`, `bat`, `eza`, `fzf`, `rg`, `fd`, `jq`, `yq`, `tmux`, `stow`, `starship`, `zoxide`, `lazygit`, `ncdu`, `htop`, `btop`, `mas`, `deno`, `ffmpeg`, `pandoc`). Reports pass/fail counts. | <10 sec |
-| 18 | iCloud Sync | Mirrors config files and docs to iCloud Drive at `~/Library/Mobile Documents/com~apple~CloudDocs/@ BACKUPS & CONFIGURATIONS/mac-setup-mirror/`. This creates a read-only copy in iCloud for disaster recovery. | <10 sec |
+| 17 | Verification | Checks that 29 CLI tools are in `$PATH` (`git`, `gh`, `node`, `python3`, `uv`, `bun`, `ollama`, `claude`, `bat`, `eza`, `fzf`, `rg`, `fd`, `jq`, `yq`, `tmux`, `stow`, `starship`, `zoxide`, `lazygit`, `ncdu`, `htop`, `btop`, `mas`, `deno`, `ffmpeg`, `pandoc`). Reports pass/fail counts; a missing tool is a failed step. | <10 sec |
+| 18 | iCloud Sync | Mirrors config files and docs to iCloud Drive at `~/Library/Mobile Documents/com~apple~CloudDocs/@ BACKUPS & CONFIGURATIONS/mac-setup-mirror/`. This creates a read-only copy in iCloud for disaster recovery. Skipped if the `@ BACKUPS & CONFIGURATIONS` folder does not exist. | <10 sec |
 
 ### macOS Defaults Applied in Phase 10
 
@@ -294,7 +296,7 @@ Expected models:
 
 | Model | Size | Purpose |
 |-------|------|---------|
-| `qwen3-coder:latest` | ~5 GB | Daily driver for Claude Code local mode |
+| `qwen3-coder:latest` | ~19 GB | Daily driver for Claude Code local mode |
 | `qwen2.5-coder:14b` | ~9 GB | Dense code specialist |
 | `deepseek-r1:14b` | ~9 GB | Reasoning model |
 | `llama3.2:3b` | ~2 GB | Lightweight tasks |
@@ -395,7 +397,7 @@ cd ~/mac-dev-setup
 
 **What it checks (60+ items):**
 
-- **CLI tools** (24 required): `git`, `gh`, `brew`, `node`, `npm`, `python3`, `uv`, `bun`, `bat`, `eza`, `fzf`, `rg`, `fd`, `jq`, `yq`, `tmux`, `stow`, `starship`, `zoxide`, `ollama`, `claude`, `btop`, `htop`, plus 10 optional tools
+- **CLI tools** (23 required): `git`, `gh`, `brew`, `node`, `npm`, `python3`, `uv`, `bun`, `bat`, `eza`, `fzf`, `rg`, `fd`, `jq`, `yq`, `tmux`, `stow`, `starship`, `zoxide`, `ollama`, `claude`, `btop`, `htop`, plus 9 optional tools
 - **GUI applications** (10 required): Ghostty, Cursor, VS Code, Arc, Raycast, and others
 - **Optional apps** (9 checked): Docker, 1Password, ChatGPT, Claude, Brave, IINA, VLC, Stats, Rectangle
 - **Config symlinks** (3): `.zshrc`, `starship.toml`, `ghostty/config` — verifies they are symlinks, not copies
@@ -507,7 +509,7 @@ The backup creates a timestamped directory under `backups/` containing:
 1. Claude Code settings, plugins, and project memories
 2. VS Code and Cursor settings, keybindings, and extension lists
 3. Raycast preferences plist
-4. Project data archives (project artifacts)
+4. Project data archives, only if you add them in `backup.sh`
 5. Git repo inventory (names, remotes, branches)
 6. Encrypted secrets (`.env` files and SSH keys)
 7. System snapshot (Brewfile dump, App Store list, application inventory)
@@ -519,6 +521,7 @@ Available flags:
 |------|--------|
 | `--skip-secrets` | Skip `.env` file and SSH key backup (no encryption prompt) |
 | `--skip-projects` | Skip project archive and git repo inventory |
+| `--export-config` | Also copy Claude Code and editor settings, in clear, into `config/`, which Git tracks |
 
 **Security:** The `backups/` directory is in `.gitignore` and must NEVER be pushed to git. Transfer to a new Mac via AirDrop, USB drive, or encrypted cloud storage.
 

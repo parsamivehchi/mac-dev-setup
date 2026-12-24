@@ -9,8 +9,8 @@ INCOMPLETE=0
 
 # --- Git identity -----------------------------------------------------------
 
-current_name="$(git config --global user.name 2>/dev/null || echo "")"
-current_email="$(git config --global user.email 2>/dev/null || echo "")"
+current_name="$(git config --global --includes user.name 2>/dev/null || echo "")"
+current_email="$(git config --global --includes user.email 2>/dev/null || echo "")"
 
 if [[ -n "$current_name" && -n "$current_email" ]]; then
     echo "  Git already configured as: ${current_name} <${current_email}>"
@@ -50,7 +50,7 @@ fi
 # Only where you have no value of your own
 set_default() {
     local current
-    if current="$(git config --global "$1" 2>/dev/null)"; then
+    if current="$(git config --global --includes "$1" 2>/dev/null)"; then
         echo -e "  \033[1;33m→\033[0m $1 is already '${current}', left as it is"
     else
         git config --global "$1" "$2"
@@ -74,7 +74,7 @@ else
     mkdir -p "${HOME}/.ssh"
     chmod 700 "${HOME}/.ssh"
 
-    email="$(git config --global user.email 2>/dev/null || echo "")"
+    email="$(git config --global --includes user.email 2>/dev/null || echo "")"
     ssh-keygen -t ed25519 -C "$email" -f "$SSH_KEY" -N ""
 
     # Start ssh-agent and add key

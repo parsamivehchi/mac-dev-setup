@@ -25,7 +25,7 @@ Bash kit that rebuilds a Mac dev environment (setup, audit, backup, restore) plu
 ## Invariants
 - NEVER commit `backups/` (contains secrets). `.gitignore` covers `backups/`, `audit_report_*.txt`, `*.enc`, `.DS_Store`, `.zshrc.local`.
 - No API keys, passwords or personal identifiers in committed files (public repo and public site). Secrets go in Keychain or `~/.zshrc.local`.
-- Every phase is idempotent: check state before acting.
+- A second run must not lose the user's files or settings. It does write the macOS settings again.
 
 ## Project conventions
 - All scripts: `set -euo pipefail`, colored helpers (`ok`, `warn`, `fail`, `skip`), `SCRIPT_DIR` for portable paths.

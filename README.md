@@ -50,15 +50,17 @@ Then read what you are about to run: [`setup.sh`](setup.sh), the [`Brewfile`](Br
 | Phase | What happens in a real run |
 |---|---|
 | 1 and 2 | Installs the Xcode command line tools and Homebrew, or updates Homebrew |
-| 3 and 4 | Asks for your password, adds three third-party Homebrew taps and runs the Brewfile (50 formulae, 40 casks, 30 App Store apps) |
+| 3 and 4 | Asks for your password, adds three third-party Homebrew taps and runs the Brewfile (50 formulae, 40 casks, 30 App Store apps). Listed packages you already have are **upgraded** |
 | 5 to 7 | Installs Claude Code, uv and Bun |
-| 8 | Downloads five Ollama models |
-| 9 | Fills in global Git settings you have not set and makes an SSH key **without a passphrase** if you have none |
+| 8 | Downloads five Ollama models, about 39 GB |
+| 9 | Fills in global Git settings you have not set and makes an SSH key **without a passphrase** if `~/.ssh/id_ed25519` does not exist |
 | 10 | Saves your current values once, then changes Dock, Finder, keyboard, screenshot, trackpad and Spaces settings, then restarts the Dock and Finder |
 | 11 | Links your shell, Ghostty and Starship configs to this folder and starts Ollama at login |
 | 12 to 15 | Restores from the newest folder in `backups/`, if there is one |
 | 16 and 17 | Lists missing apps and checks the tools |
 | 18 | Copies configs and docs to iCloud Drive, if the expected folder exists |
+
+After phase 11, `~/.zshrc` is a file in your clone. Anything added to it, by you or an installer, can end up in a commit: put API keys and other private lines in `~/.zshrc.local`.
 
 `./setup.sh --skip-restore` leaves out phases 12 to 15. If a step fails, the run lists it at the end and exits with an error. The exact files and settings are in [What changes](docs/what-changes.md).
 
@@ -81,7 +83,7 @@ Still open on 2026-12-24. The scripts are tested with stand-in commands in a tem
 
 ## Move to a new Mac
 
-`audit.sh` compares the Mac with the Brewfile, `backup.sh` exports configs and encrypts `.env` files and SSH keys with AES-256, and `restore.sh` puts them back after checking a SHA-256 manifest. It does not write over an `.env` file or a Claude memory note that is already there. Steps and cautions: [Move a Mac](docs/migration.md).
+`audit.sh` compares the Mac with the Brewfile, `backup.sh` exports configs and encrypts `.env` files and SSH keys with AES-256, and `restore.sh` puts them back after checking a SHA-256 manifest. `.env` files and repositories are only looked for in `~/Desktop/DEV`. It does not write over an `.env` file or a Claude memory note that is already there. Steps and cautions: [Move a Mac](docs/migration.md).
 
 | Script | Purpose |
 |---|---|

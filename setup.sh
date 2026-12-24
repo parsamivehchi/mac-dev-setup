@@ -3,7 +3,8 @@ set -euo pipefail
 
 # ============================================================================
 # Mac Setup for LLM Development
-# One-command bootstrap — idempotent, safe to re-run.
+# One-command bootstrap. A second run keeps your files, but writes the macOS
+# settings again and may upgrade Homebrew packages.
 #
 # Usage: ./setup.sh [--dry-run] [--skip-restore] [--ollama-lan]
 # ============================================================================
@@ -156,7 +157,7 @@ if [[ -f "${SCRIPT_DIR}/Brewfile" ]]; then
         FORMULAE_COUNT=$(grep -c '^brew ' "${SCRIPT_DIR}/Brewfile" || true)
         CASK_COUNT=$(grep -c '^cask ' "${SCRIPT_DIR}/Brewfile" || true)
         MAS_COUNT=$(grep -c '^mas ' "${SCRIPT_DIR}/Brewfile" || true)
-        dry "Would install ${FORMULAE_COUNT} formulae, ${CASK_COUNT} casks, ${MAS_COUNT} App Store apps"
+        dry "Would install ${FORMULAE_COUNT} formulae, ${CASK_COUNT} casks, ${MAS_COUNT} App Store apps (and upgrade listed ones already installed)"
     else
         if brew bundle --file="${SCRIPT_DIR}/Brewfile" --quiet; then
             success "Brewfile packages installed"
@@ -178,7 +179,11 @@ if command -v mas &>/dev/null; then
     success "${MAS_INSTALLED} App Store apps installed"
     echo "  If apps are missing, sign in to the App Store and run this again."
 else
-    fail "mas CLI not installed (should have been installed in Phase 3)"
+    if [[ "$DRY_RUN" == true ]]; then
+        fail "mas CLI not installed yet (Phase 3 installs it)"
+    else
+        failed "mas CLI not installed (should have been installed in Phase 3)"
+    fi
 fi
 
 # ============================================================================
@@ -249,7 +254,7 @@ phase 8 "Pulling Ollama models..."
 
 if [[ -x "${SCRIPT_DIR}/scripts/pull_models.sh" ]]; then
     if [[ "$DRY_RUN" == true ]]; then
-        dry "Would pull Ollama models"
+        dry "Would pull Ollama models (five, about 39 GB in total)"
     else
         if bash "${SCRIPT_DIR}/scripts/pull_models.sh"; then
             success "Ollama models pulled"
@@ -258,7 +263,7 @@ if [[ -x "${SCRIPT_DIR}/scripts/pull_models.sh" ]]; then
         fi
     fi
 else
-    fail "scripts/pull_models.sh not found or not executable"
+    failed "scripts/pull_models.sh not found or not executable"
 fi
 
 # ============================================================================
@@ -277,7 +282,7 @@ if [[ -x "${SCRIPT_DIR}/scripts/git_config.sh" ]]; then
         fi
     fi
 else
-    fail "scripts/git_config.sh not found or not executable"
+    failed "scripts/git_config.sh not found or not executable"
 fi
 
 # ============================================================================
@@ -296,7 +301,7 @@ if [[ -x "${SCRIPT_DIR}/scripts/macos_defaults.sh" ]]; then
         fi
     fi
 else
-    fail "scripts/macos_defaults.sh not found or not executable"
+    failed "scripts/macos_defaults.sh not found or not executable"
 fi
 
 # ============================================================================
@@ -311,7 +316,7 @@ link_config() {
     dst_dir="$(dirname "$dst")"
 
     if [[ ! -f "$src" ]]; then
-        fail "Source not found: ${src}"
+        failed "Source not found: ${src}"
         return
     fi
 
@@ -428,7 +433,7 @@ elif [[ -x "${SCRIPT_DIR}/scripts/restore_claude.sh" ]]; then
         skip "No Claude backup found in backups/"
     fi
 else
-    skip "scripts/restore_claude.sh not found"
+    failed "scripts/restore_claude.sh not found or not executable"
 fi
 
 # ============================================================================
@@ -454,7 +459,7 @@ elif [[ -x "${SCRIPT_DIR}/scripts/restore_editors.sh" ]]; then
         skip "No editor backup found in backups/"
     fi
 else
-    skip "scripts/restore_editors.sh not found"
+    failed "scripts/restore_editors.sh not found or not executable"
 fi
 
 # ============================================================================
@@ -480,7 +485,7 @@ elif [[ -x "${SCRIPT_DIR}/scripts/restore_raycast.sh" ]]; then
         skip "No Raycast backup found in backups/"
     fi
 else
-    skip "scripts/restore_raycast.sh not found"
+    failed "scripts/restore_raycast.sh not found or not executable"
 fi
 
 # ============================================================================
@@ -575,22 +580,28 @@ for tool in "${TOOLS[@]}"; do
     fi
 done
 
+if [[ "$fail_count" -gt 0 && "$DRY_RUN" != true ]]; then
+    failed "${fail_count} tools not found in PATH (listed under phase 17)"
+fi
+
 # ============================================================================
 # Phase 18: iCloud Sync (optional)
 # ============================================================================
 phase 18 "Syncing configs to iCloud..."
 
 ICLOUD_SYNC="${SCRIPT_DIR}/scripts/icloud-sync.sh"
-if [[ -x "$ICLOUD_SYNC" ]]; then
+if [[ ! -d "$HOME/Library/Mobile Documents/com~apple~CloudDocs/@ BACKUPS & CONFIGURATIONS" ]]; then
+    echo -e "  \033[1;33m→\033[0m No iCloud backup folder, so nothing is copied to iCloud (optional)"
+elif [[ -x "$ICLOUD_SYNC" ]]; then
     if [[ "$DRY_RUN" == true ]]; then
         dry "Would sync configs and docs to iCloud"
     else
         bash "$ICLOUD_SYNC" && success "iCloud sync complete" || {
-            fail "iCloud sync failed (non-fatal, continuing)"
+            failed "iCloud sync failed"
         }
     fi
 else
-    skip "scripts/icloud-sync.sh not found"
+    failed "scripts/icloud-sync.sh not found or not executable"
 fi
 
 # ============================================================================
@@ -610,8 +621,14 @@ echo ""
 echo "  Tools verified: ${pass_count} passed, ${fail_count} failed"
 echo ""
 if [[ -n "$FAILED_STEPS" ]]; then
-    echo "  Failed steps (fix the cause, then run ./setup.sh again):"
+    echo "  Failed steps (fix the cause, then run ./setup.sh again; that writes the"
+    echo "  macOS settings again and may upgrade Homebrew packages):"
     echo -e "$FAILED_STEPS"
+fi
+if [[ "$DRY_RUN" != true && -L "$HOME/.zshrc" ]]; then
+    echo "  Your ~/.zshrc is now a file in this Git clone. Put private lines, such as"
+    echo "  API keys, in ~/.zshrc.local instead."
+    echo ""
 fi
 echo "  Next steps:"
 echo "    1. Restart your terminal (or run: source ~/.zshrc)"

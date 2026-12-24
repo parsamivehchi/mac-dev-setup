@@ -246,6 +246,8 @@ warn "Tip: Also export Raycast settings manually via Raycast > Settings > Advanc
 # ============================================================================
 # 5. Project Data
 # ============================================================================
+# Repositories and .env files are only looked for here
+NOTHING_SAVED=""
 header "5. Project Data"
 
 if [[ "$SKIP_PROJECTS" == true ]]; then
@@ -265,13 +267,21 @@ else
     info "Creating git repo inventory..."
     REPO_LIST="$PROJECT_BACKUP/git_repos.txt"
     echo "# Git repositories in ~/Desktop/DEV — $(date)" > "$REPO_LIST"
+    REPO_COUNT=0
     for project_dir in "$HOME/Desktop/DEV"/*/; do
         [[ ! -d "$project_dir/.git" ]] && continue
         REMOTE=$(git -C "$project_dir" remote get-url origin 2>/dev/null || echo "no-remote")
         BRANCH=$(git -C "$project_dir" branch --show-current 2>/dev/null || echo "?")
         echo "$(basename "$project_dir")|$(no_token "$REMOTE")|${BRANCH}" >> "$REPO_LIST"
+        REPO_COUNT=$((REPO_COUNT + 1))
     done
-    ok "Git repo inventory saved"
+    if [[ ! -d "$HOME/Desktop/DEV" ]]; then
+        warn "Repository list NOT saved: ~/Desktop/DEV does not exist"
+    elif [[ "$REPO_COUNT" == 0 ]]; then
+        warn "No Git repository directly in ~/Desktop/DEV, so the list is empty"
+    else
+        ok "Git repo inventory saved (${REPO_COUNT})"
+    fi
 fi
 
 # ============================================================================
@@ -293,9 +303,9 @@ else
     # Collect .env files (null-separated, so folder names with spaces work)
     ENV_TARBALL=$(mktemp)
     # Paths are stored relative to the home folder, so restore works under any account name
-    ENV_FILES=$(cd "$HOME" && find Desktop/DEV -name ".env" -not -path "*/node_modules/*" -not -path "*/.venv/*" 2>/dev/null || true)
+    ENV_FILES=$(cd "$HOME" && find -H Desktop/DEV \( -name ".env" -o -name ".env.*" \) -not -path "*/node_modules/*" -not -path "*/.venv/*" 2>/dev/null || true)
     if [[ -n "$ENV_FILES" ]]; then
-        if (cd "$HOME" && { find Desktop/DEV -name ".env" -not -path "*/node_modules/*" -not -path "*/.venv/*" -print0 2>/dev/null || true; } |
+        if (cd "$HOME" && { find -H Desktop/DEV \( -name ".env" -o -name ".env.*" \) -not -path "*/node_modules/*" -not -path "*/.venv/*" -print0 2>/dev/null || true; } |
                 tar -czf "$ENV_TARBALL" --null -T -) &&
             openssl enc -aes-256-cbc -salt -pbkdf2 -in "$ENV_TARBALL" -out "$SECRETS_BACKUP/env_files.tar.gz.enc"; then
             ok "Encrypted .env files"
@@ -304,7 +314,11 @@ else
             failed ".env files were NOT backed up"
         fi
     else
-        info "No .env files found"
+        if [[ -d "$HOME/Desktop/DEV" ]]; then
+            warn "No .env files found under ~/Desktop/DEV, so none were saved"
+        else
+            warn ".env files NOT saved: ~/Desktop/DEV does not exist"
+        fi
     fi
     rm -f "$ENV_TARBALL"
 
@@ -412,6 +426,14 @@ echo ""
 echo "  Location: ${BACKUP_DIR}"
 echo "  Size:     ${TOTAL_SIZE}"
 echo ""
+if [[ ! -d "$HOME/Desktop/DEV" ]]; then
+    NOTHING_SAVED="No repository list and no .env files were saved: ~/Desktop/DEV does not exist."
+fi
+if [[ -n "$NOTHING_SAVED" ]]; then
+    warn "$NOTHING_SAVED"
+    warn "Copy projects kept elsewhere by hand before you erase this Mac."
+    echo ""
+fi
 echo "  Next steps:"
 echo "    1. Review the backup contents"
 echo "    2. Transfer backups/ folder to new Mac (AirDrop, USB drive)"
