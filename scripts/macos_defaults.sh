@@ -4,6 +4,32 @@ set -euo pipefail
 # Apply developer-friendly macOS defaults.
 # Most changes require a logout or restart to take effect.
 
+# --- Save the current values, once, before the first write --------------------
+
+save_current_settings() {
+    local dir domain
+    for dir in "$HOME"/before-setup-*/; do
+        if [[ -f "${dir}saved-by-setup" ]]; then
+            echo "  Your earlier settings are already saved in ${dir%/}"
+            return 0
+        fi
+    done
+    dir="$HOME/before-setup-$(date +%Y%m%d-%H%M%S)"
+    mkdir -p "$dir"
+    chmod 700 "$dir"
+    for domain in com.apple.dock com.apple.finder NSGlobalDomain \
+        com.apple.screencapture com.apple.AppleMultitouchTrackpad; do
+        if ! defaults export "$domain" "$dir/$domain.plist"; then
+            echo "  Could not save ${domain}, so no setting was changed." >&2
+            exit 1
+        fi
+    done
+    : > "$dir/saved-by-setup"
+    echo "  Current settings saved in ${dir}"
+}
+
+save_current_settings
+
 echo "  Applying macOS system preferences..."
 
 # --- Dock --------------------------------------------------------------------

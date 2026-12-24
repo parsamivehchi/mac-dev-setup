@@ -50,7 +50,7 @@ Open **Terminal.app** (it's in `/Applications/Utilities/`). You will use this fo
 
 ### Option A: Public Repo (one-liner)
 
-If the setup repo is public, run this single command:
+This one-liner is **untried on a new Mac** (see [Known problems](../README.md#known-problems)). Option B is the sure way. If you want to try it:
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/parsamivehchi/mac-dev-setup/main/bootstrap.sh | bash
@@ -65,9 +65,9 @@ curl -fsSL https://raw.githubusercontent.com/parsamivehchi/mac-dev-setup/main/bo
 5. Clones the setup repo to `~/mac-dev-setup/`
 6. Makes `setup.sh` executable and runs it, forwarding any arguments you passed
 
-### Option B: Private Repo (manual bootstrap)
+### Option B: Manual bootstrap
 
-If the repo is private, the `curl` one-liner will fail because GitHub requires authentication. Do these steps manually:
+Use this for the public repo or a private fork (for a fork, put your GitHub name in place of `parsamivehchi`):
 
 ```bash
 # Step 1: Install Xcode Command Line Tools
@@ -89,10 +89,11 @@ brew install gh git
 gh auth login
 
 # Step 6: Clone the setup repo
-gh repo clone $USER/mac-dev-setup ~/Desktop/DEV/mac-setup
+gh repo clone parsamivehchi/mac-dev-setup ~/mac-dev-setup
 
 # Step 7: Run the setup
-cd ~/Desktop/DEV/mac-setup
+cd ~/mac-dev-setup
+./setup.sh --dry-run
 ./setup.sh
 ```
 
@@ -102,32 +103,33 @@ cd ~/Desktop/DEV/mac-setup
 |------|--------|
 | `--dry-run` | Show what would happen without making changes — useful for previewing |
 | `--skip-restore` | Skip phases 12-15 (config restoration from backup) |
+| `--ollama-lan` | Let other devices on your network use Ollama (no password) |
 | `-h` / `--help` | Print usage information |
 
 ---
 
 ## What setup.sh Does (18 Phases Explained)
 
-The setup script is fully idempotent. Every phase checks state before acting, so it is safe to re-run if interrupted. Each phase prints colored status: green = success, yellow = already done (skipped), red = failed, purple = dry-run.
+You can run setup again if it was interrupted. A second run keeps your files, Git settings and memory notes; it does write the macOS settings again and may upgrade Homebrew packages. Each phase prints colored status: green = success, yellow = already done (skipped), red = failed, purple = dry-run.
 
 | Phase | Name | What It Does | Estimated Time |
 |-------|------|-------------|----------------|
 | 1 | Xcode CLI Tools | Installs Apple's compiler toolchain (clang, make, git). Required by Homebrew and most build tools. Shows a system dialog on first install. | 1-5 min |
 | 2 | Homebrew | Installs the Homebrew package manager at `/opt/homebrew/` (Apple Silicon path). Updates it if already installed. | 2-3 min |
 | 3 | Brew Bundle | Runs `brew bundle` against the Brewfile. Installs 50 formulae (CLI tools), 40 casks (GUI apps), and 30 App Store apps via `mas`. This is the longest phase. | 10-20 min |
-| 4 | App Store Verification | Checks that `mas` can reach the App Store and reports how many MAS apps were installed. Warns if not signed in. | <10 sec |
+| 4 | App Store Verification | Checks that `mas` can reach the App Store and reports how many MAS apps were installed. It does not check the sign-in; if apps are missing, sign in and run setup again. | <10 sec |
 | 5 | Claude Code | Installs the Claude Code CLI globally via `npm install -g @anthropic-ai/claude-code`. Requires Node.js (installed in Phase 3). | 30 sec |
 | 6 | uv | Installs `uv`, the fast Python package manager from Astral, via its official install script. | 10 sec |
 | 7 | Bun | Installs the Bun JavaScript runtime via its official install script. Bun is used for fast JS/TS tooling. | 10 sec |
 | 8 | Ollama Models | Runs `scripts/pull_models.sh` to pull 5 LLM models: `qwen3-coder:latest`, `qwen2.5-coder:14b`, `deepseek-r1:14b`, `llama3.2:3b`, and `nomic-embed-text`. Starts Ollama server if not running. Skips models already downloaded. | 5-30 min (depends on bandwidth; models total ~20 GB) |
-| 9 | Git + SSH | Runs `scripts/git_config.sh`. Prompts for name/email (if not already set), sets Git defaults (`defaultBranch=main`, `pull.rebase=true`, `push.autoSetupRemote=true`, editor=`code --wait`), generates an ed25519 SSH key if none exists, and prints the public key. | 1 min |
-| 10 | macOS Defaults | Runs `scripts/macos_defaults.sh`. Applies developer-friendly system preferences. See table below. Restarts Dock and Finder to apply changes. | <10 sec |
-| 11 | Symlink Configs | Links dotfiles from the repo into their expected locations. Backs up existing files as `*.bak`. Also installs the Ollama LaunchAgent plist. Linked files: `.zshrc`, `ghostty/config`, `starship.toml` (optional). | <10 sec |
+| 9 | Git + SSH | Runs `scripts/git_config.sh`. Prompts for name/email (if not already set), sets the Git defaults you have no value for (`defaultBranch=main`, `pull.rebase=true`, `push.autoSetupRemote=true`, editor=`code --wait`), generates an ed25519 SSH key if none exists, and prints the public key. | 1 min |
+| 10 | macOS Defaults | Runs `scripts/macos_defaults.sh`. Saves the current values once to `~/before-setup-<date>/`, then applies developer-friendly system preferences. See table below. Restarts Dock and Finder to apply changes. | <10 sec |
+| 11 | Symlink Configs | Links dotfiles from the repo into their expected locations. Backs up existing files as `*.bak` (dated if one is there) and notes the target of a replaced link. Also installs the Ollama LaunchAgent plist. Linked files: `.zshrc`, `ghostty/config`, `starship.toml` (optional). | <10 sec |
 | 12 | Claude Code Restore | Restores Claude Code settings, plugins metadata, and project memories from the most recent backup in `backups/`. Skipped if `--skip-restore` or no backup found. | <10 sec |
 | 13 | Editor Settings Restore | Restores VS Code and Cursor settings, keybindings, and extension lists from backup. Extensions are reinstalled from the saved list. Skipped if `--skip-restore` or no backup found. | 1-3 min |
 | 14 | Raycast Restore | Restores Raycast preferences plist from backup. Note: full Raycast config import still requires manual UI action. Skipped if `--skip-restore` or no backup found. | <10 sec |
 | 15 | Project Data Restore | Restores non-git project artifacts (project data archives) and clones git repos from the saved inventory. Skipped if `--skip-restore` or no backup found. | 1-5 min |
-| 16 | Manual App Checklist | Scans `/Applications/` for apps that are NOT managed by Homebrew or the App Store. Lists which ones need manual download (Adobe, Logitech, etc.). Informational only — does not install anything. | <10 sec |
+| 16 | Manual App Checklist | Looks in `/Applications/` only for the apps you list in `MANUAL_APPS` in `setup.sh` (empty as shipped) and names the missing ones. Informational only - does not install anything. | <10 sec |
 | 17 | Verification | Checks that 30+ CLI tools are in `$PATH` (`git`, `gh`, `node`, `python3`, `uv`, `bun`, `ollama`, `claude`, `bat`, `eza`, `fzf`, `rg`, `fd`, `jq`, `yq`, `tmux`, `stow`, `starship`, `zoxide`, `lazygit`, `ncdu`, `htop`, `btop`, `mas`, `deno`, `ffmpeg`, `pandoc`). Reports pass/fail counts. | <10 sec |
 | 18 | iCloud Sync | Mirrors config files and docs to iCloud Drive at `~/Library/Mobile Documents/com~apple~CloudDocs/@ BACKUPS & CONFIGURATIONS/mac-setup-mirror/`. This creates a read-only copy in iCloud for disaster recovery. | <10 sec |
 
@@ -387,7 +389,7 @@ which bat rg fd fzf jq   # All should resolve to /opt/homebrew/bin/
 Run the verification suite:
 
 ```bash
-cd ~/Desktop/DEV/mac-setup
+cd ~/mac-dev-setup
 ./tests/verify.sh
 ```
 
@@ -409,7 +411,7 @@ The script prints a summary: `X passed, Y failed, Z warnings`.
 Walk through `tests/checklist.md` for items that cannot be verified automatically:
 
 ```bash
-cat ~/Desktop/DEV/mac-setup/tests/checklist.md
+cat ~/mac-dev-setup/tests/checklist.md
 ```
 
 **Terminal & Shell:**
@@ -484,7 +486,7 @@ bun upgrade
 After changing configs (`.zshrc`, Ghostty, Brewfile), sync the mirror to iCloud:
 
 ```bash
-cd ~/Desktop/DEV/mac-setup
+cd ~/mac-dev-setup
 ./scripts/icloud-sync.sh
 ```
 
@@ -495,7 +497,7 @@ This copies config files and docs to `~/Library/Mobile Documents/com~apple~Cloud
 Before migrating to a new Mac or as a periodic checkpoint:
 
 ```bash
-cd ~/Desktop/DEV/mac-setup
+cd ~/mac-dev-setup
 ./backup.sh
 ```
 
@@ -535,7 +537,7 @@ When you install a new tool that should survive a rebuild:
 Before rebuilding or migrating, run the audit to find gaps:
 
 ```bash
-cd ~/Desktop/DEV/mac-setup
+cd ~/mac-dev-setup
 ./audit.sh
 ```
 
@@ -707,8 +709,8 @@ VS Code and Cursor extensions are restored from a saved list (`extensions.txt`).
 
 ```bash
 # Manually install all extensions from the list
-cat ~/Desktop/DEV/mac-setup/config/vscode/extensions.txt | xargs -L 1 code --install-extension
-cat ~/Desktop/DEV/mac-setup/config/cursor/extensions.txt | xargs -L 1 cursor --install-extension
+cat ~/mac-dev-setup/config/vscode/extensions.txt | xargs -L 1 code --install-extension
+cat ~/mac-dev-setup/config/cursor/extensions.txt | xargs -L 1 cursor --install-extension
 ```
 
 ---
@@ -718,7 +720,7 @@ cat ~/Desktop/DEV/mac-setup/config/cursor/extensions.txt | xargs -L 1 cursor --i
 | Task | Command |
 |------|---------|
 | Full system update | `update-dev` |
-| Re-run setup (safe, idempotent) | `cd ~/Desktop/DEV/mac-setup && ./setup.sh` |
+| Re-run setup | `cd ~/mac-dev-setup && ./setup.sh` |
 | Preview setup without changes | `./setup.sh --dry-run` |
 | Check what is installed | `brew list`, `brew list --cask`, `mas list` |
 | iCloud config sync | `./scripts/icloud-sync.sh` |
@@ -747,7 +749,7 @@ cat ~/Desktop/DEV/mac-setup/config/cursor/extensions.txt | xargs -L 1 cursor --i
 ## File Structure Reference
 
 ```
-~/Desktop/DEV/mac-setup/
+~/mac-dev-setup/
 ├── setup.sh                    # Main 18-phase bootstrap script
 ├── bootstrap.sh                # One-liner entry point (curl-friendly)
 ├── backup.sh                   # Pre-migration backup creator
@@ -778,8 +780,7 @@ cat ~/Desktop/DEV/mac-setup/config/cursor/extensions.txt | xargs -L 1 cursor --i
 │   ├── rebuild-guide.md        # This file
 │   ├── dependencies.md         # Full dependency inventory
 │   ├── apps-inventory.md       # Application catalog
-│   ├── configs-map.md          # Config file locations
-│   └── index.html              # GitHub Pages site
+│   └── configs-map.md          # Config file locations
 └── backups/                    # Created by backup.sh (gitignored)
     └── <timestamp>/
         ├── claude/             # Settings, plugins, memories

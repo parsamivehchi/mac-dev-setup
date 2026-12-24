@@ -47,12 +47,21 @@ fi
 
 # --- Git defaults ------------------------------------------------------------
 
-git config --global init.defaultBranch main
-git config --global pull.rebase true
-git config --global core.editor "code --wait"
-git config --global push.autoSetupRemote true
+# Only where you have no value of your own
+set_default() {
+    local current
+    if current="$(git config --global "$1" 2>/dev/null)"; then
+        echo -e "  \033[1;33m→\033[0m $1 is already '${current}', left as it is"
+    else
+        git config --global "$1" "$2"
+        echo -e "  \033[1;32m✓\033[0m $1 set to '$2'"
+    fi
+}
 
-echo -e "  \033[1;32m✓\033[0m Git defaults set (defaultBranch=main, pull.rebase=true)"
+set_default init.defaultBranch main
+set_default pull.rebase true
+set_default core.editor "code --wait"
+set_default push.autoSetupRemote true
 
 # --- SSH key -----------------------------------------------------------------
 

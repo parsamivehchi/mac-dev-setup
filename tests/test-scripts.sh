@@ -37,7 +37,7 @@ mkdir -p "$T/safe" "$T/stubs" "$T/tmp"
 ln -s /bin/bash "$T/safe/bash"
 ln -s /bin/bash "$T/safe/sh"
 ln -s "$PYTHON" "$T/safe/python3"
-for tool in awk basename cat chmod comm cp cut date df dirname du find grep \
+for tool in awk basename cat chmod cmp comm cp cut date df dirname du find grep \
     head ln ls mkdir mv readlink rm sed sort stat tail tar tee touch tr wc; do
     for dir in /bin /usr/bin; do
         if [[ -x "$dir/$tool" ]]; then ln -s "$dir/$tool" "$T/safe/$tool"; break; fi
@@ -91,6 +91,9 @@ case "$name" in
         elif [[ "${1:-}" == -C && "${3:-}" == branch ]]; then
             echo main
         fi ;;
+    defaults)
+        [[ "${STUB_DEFAULTS_RC:-0}" == 0 ]] || exit 1
+        [[ "${1:-}" == export ]] && echo "plist $2" > "$3" ;;
     openssl)
         [[ "${STUB_OPENSSL_RC:-0}" == 0 ]] || exit 1
         in=""; out=""
@@ -189,6 +192,7 @@ run_in() {
         STUB_BUNDLE_RC="${STUB_BUNDLE_RC:-0}" STUB_PULL_RC="${STUB_PULL_RC:-0}" \
         STUB_OPENSSL_RC="${STUB_OPENSSL_RC:-0}" STUB_LAUNCHCTL_RC="${STUB_LAUNCHCTL_RC:-0}" \
         STUB_CURL_RC="${STUB_CURL_RC:-0}" STUB_EXT_RC="${STUB_EXT_RC:-0}" \
+        STUB_DEFAULTS_RC="${STUB_DEFAULTS_RC:-0}" \
         BREW_BIN="${BREW_BIN:-$T/none}" \
         /bin/bash "$@" < "$T/stdin" > "$OUT" 2>&1
     RC=$?
@@ -242,6 +246,26 @@ assert "manifest written (computer name has an apostrophe)" test -s "$BK/manifes
 assert ".env under a folder with a space is in the archive" \
     bash -c "tar tzf '$BK/secrets/env_files.tar.gz.enc' | grep -q 'sample repo/.env'"
 assert "no plain temporary archive left behind" test -z "$(ls -A "$T/tmp")"
+assert "backup leaves config/ alone by default" \
+    bash -c "diff -r '$SRC/config' '$REPO/config'"
+refute "backup no longer calls config/ safe to commit" has "safe to commit"
+RX="$(new_repo)"
+echo '{"env":{"MINE":"1"}}' > "$H/.claude/settings.json"
+echo "https://user:tok-SECRET@github.com/example/sample.git" > "$H/Desktop/DEV/sample repo/.git/origin"
+run_in "$H" "$T/stubs" 'n\n' "$RX/backup.sh" --export-config
+assert "--export-config copies into config/" grep -q MINE "$RX/config/claude/settings.json"
+assert "--export-config says to read the diff" has "git diff -- config/"
+refute "no token in the repo list" grep -r tok-SECRET "$RX"/backups/*/project-data
+assert "address is kept without the token" grep -rq '|https://github.com/example/sample.git|' "$RX"/backups/*/project-data
+assert ".env paths are relative to HOME" \
+    bash -c "tar tzf '$BK/secrets/env_files.tar.gz.enc' | grep -qx 'Desktop/DEV/sample repo/.env'"
+R6="$(new_repo)"
+run_in "$H" "$T/stubs" '' "$R6/audit.sh"
+for _ in 1 2 3 4 5 6 7 8 9 10; do has "Report saved to" && break; /bin/sleep 0.5; done
+assert "audit report written" bash -c "grep -q github.com/example/sample.git '$R6'/audit_report_*"
+refute "no token on screen or in the audit report" grep -r tok-SECRET "$OUT" "$R6"/audit_report_*
+echo '{}' > "$H/.claude/settings.json"
+echo "https://github.com/example/sample.git" > "$H/Desktop/DEV/sample repo/.git/origin"
 run_in "$H" "$T/stubs" '' "$REPO/backup.sh" --skip-secret
 assert "backup rejects an unknown option" test "$RC" = 2
 R2="$(new_repo)"
@@ -315,6 +339,34 @@ printf '%s\n' '<string>0.0.0.0:11434</string>' > "$HR/$PLIST"
 run_in "$HR" "$T/stubs" '\n' "$REPO/setup.sh" --skip-restore
 assert "second run exits 0" test "$RC" = 0
 assert "an old open LaunchAgent is pointed out" has "other devices on your network"
+
+section "setup.sh, run again over my own changes"
+assert "macOS settings saved before the first write" bash -c "ls '$HR'/before-setup-*/com.apple.dock.plist"
+assert "settings are exported once across two runs" test "$(ls -d "$HR"/before-setup-* | wc -l | tr -d ' ')" = 1
+echo nano > "$HR/.stubgit/core.editor"
+echo "newer work" > "$HR/.claude/projects/p/memory/note.md"
+mkdir -p "$HR/dotfiles"
+echo mine > "$HR/dotfiles/ghostty"
+rm "$HR/.zshrc" "$HR/.config/ghostty/config"
+echo "rewritten by an installer" > "$HR/.zshrc"
+ln -s "$HR/dotfiles/ghostty" "$HR/.config/ghostty/config"
+run_in "$HR" "$T/stubs" '\n' "$REPO/setup.sh"
+assert "third run exits 0" test "$RC" = 0
+assert "the first .bak survives" grep -qx old "$HR/.zshrc.bak"
+assert "the later file gets a dated .bak" bash -c "grep -qx 'rewritten by an installer' '$HR'/.zshrc.bak.*"
+assert "the old link target is printed" has "was a link to $HR/dotfiles/ghostty"
+assert "the old link target is noted" grep -qF "$HR/dotfiles/ghostty" "$HR/.config/ghostty/config.link.txt"
+assert "my editor setting is kept" grep -qx nano "$HR/.stubgit/core.editor"
+assert "my newer memory note is kept" grep -qx "newer work" "$HR/.claude/projects/p/memory/note.md"
+assert "the kept note is counted" has "1 kept"
+rm "$HR/.claude/projects/p/memory/note.md"
+run_in "$HR" "$T/stubs" '\n' "$REPO/setup.sh"
+assert "a missing memory note is restored" grep -qx note "$HR/.claude/projects/p/memory/note.md"
+HX="$(new_home)"
+set_identity "$HX"
+STUB_DEFAULTS_RC=1 run_in "$HX" "$T/stubs" '\n' "$REPO/setup.sh" --skip-restore
+refute "failed export: no setting is written" called '^defaults write'
+assert "failed export is a failed step" test "$RC" != 0
 
 section "setup.sh, choices"
 HL="$(new_home)"
@@ -400,6 +452,24 @@ assert "an existing repo does not stop the restore" has "Restore Complete!"
 assert "every listed repo is cloned" test -d "$H/Desktop/DEV/second/.git" -a -d "$H/Desktop/DEV/third/.git"
 assert ".env restored" grep -qx "SAMPLE=1" "$H/Desktop/DEV/sample repo/.env"
 assert "no plain temporary archive after restore" test -z "$(ls -A "$T/tmp")"
+assert "current ~/.ssh is copied before unpacking" bash -c "grep -qx key '$H'/.ssh.before-restore-*/id_ed25519"
+assert "the copy is mode 700" test "$(stat -f %Lp "$H"/.ssh.before-restore-*)" = 700
+echo "SAMPLE=newer" > "$H/Desktop/DEV/sample repo/.env"
+run_in "$H" "$T/stubs" 'y\ny\n' "$REPO/restore.sh" "$BK"
+assert "an existing .env is kept" grep -qx "SAMPLE=newer" "$H/Desktop/DEV/sample repo/.env"
+assert "the kept .env is listed" has "Kept the file already there: ~/Desktop/DEV/sample repo/.env"
+HB2="$(new_home)"
+rm "$HB2/Desktop/DEV/sample repo/.env"
+run_in "$HB2" "$T/stubs" 'y\ny\ny\ny\ny\ny\n' "$REPO/restore.sh" "$BK"
+assert ".env lands in another account's home" grep -qx "SAMPLE=1" "$HB2/Desktop/DEV/sample repo/.env"
+# a backup made before this change holds the old account's whole path
+OLD="$(new_repo)/oldbackup"
+mkdir -p "$OLD/secrets" "$T/oldfs/Users/before/Desktop/DEV/app"
+echo "OLD=1" > "$T/oldfs/Users/before/Desktop/DEV/app/.env"
+(cd "$T/oldfs" && tar czf "$OLD/secrets/env_files.tar.gz.enc" Users/before/Desktop/DEV/app/.env)
+run_in "$HB2" "$T/stubs" '' "$REPO/restore.sh" "$OLD"
+assert "old-format backup restores into this home" grep -qx "OLD=1" "$HB2/Desktop/DEV/app/.env"
+assert "no unpacked copy left behind" test -z "$(ls -A "$T/tmp")"
 STUB_OPENSSL_RC=1 run_in "$H" "$T/stubs" 'y\n' "$REPO/restore.sh" "$BK"
 assert "wrong passphrase gives a non-zero exit" test "$RC" != 0
 refute "wrong passphrase gives no Complete banner" has "Restore Complete!"
@@ -446,6 +516,13 @@ run_in "$HS" "$T/stubs" '' "$REPO/bootstrap.sh" --dry-run
 assert "bootstrap dry run exits 0" test "$RC" = 0
 assert "bootstrap dry run changes nothing" test "$before_home" = "$(tree_state "$HS")"
 refute "bootstrap dry run calls nothing" test -s "$LOG"
+for flags in --help -h "--skip-restore --help" "--dry-run --help"; do
+    # shellcheck disable=SC2086
+    run_in "$HS" "$T/stubs" '' "$REPO/bootstrap.sh" $flags
+    assert "bootstrap $flags prints usage" has "Usage: bootstrap.sh"
+    refute "bootstrap $flags calls nothing" test -s "$LOG"
+    assert "bootstrap $flags changes nothing" test "$before_home" = "$(tree_state "$HS")"
+done
 run_in "$HS" "$T/stubs" '' "$REPO/bootstrap.sh" --dryrun
 assert "bootstrap refuses an unknown option" test "$RC" = 2
 run_in "$HS" "$T/stubs" '' "$REPO/bootstrap.sh" --skip-restore

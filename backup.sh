@@ -6,7 +6,10 @@ set -euo pipefail
 # Exports configs, data, and secrets for migration to a new Mac.
 # Run on your CURRENT Mac before migration.
 #
-# Usage: ./backup.sh [--skip-secrets] [--skip-projects]
+# Usage: ./backup.sh [--skip-secrets] [--skip-projects] [--export-config]
+#
+# --export-config also copies your Claude Code and editor settings, in clear,
+# into config/, which Git tracks. Off unless you ask.
 # ============================================================================
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -16,18 +19,20 @@ CONFIG_DIR="${SCRIPT_DIR}/config"
 
 SKIP_SECRETS=false
 SKIP_PROJECTS=false
+EXPORT_CONFIG=false
 
 for arg in "$@"; do
     case "$arg" in
         --skip-secrets)  SKIP_SECRETS=true ;;
         --skip-projects) SKIP_PROJECTS=true ;;
+        --export-config) EXPORT_CONFIG=true ;;
         -h|--help)
-            echo "Usage: ./backup.sh [--skip-secrets] [--skip-projects]"
+            echo "Usage: ./backup.sh [--skip-secrets] [--skip-projects] [--export-config]"
             exit 0
             ;;
         *)
             echo "Unknown option: $arg" >&2
-            echo "Usage: ./backup.sh [--skip-secrets] [--skip-projects]" >&2
+            echo "Usage: ./backup.sh [--skip-secrets] [--skip-projects] [--export-config]" >&2
             exit 2
             ;;
     esac
@@ -66,6 +71,19 @@ info "Backup directory: ${BACKUP_DIR}"
 
 mkdir -p "$BACKUP_DIR"
 
+# Copies into the tracked config/ folder happen only with --export-config
+export_copy() {
+    [[ "$EXPORT_CONFIG" == true && -f "$1" ]] || return 0
+    mkdir -p "$(dirname "$2")"
+    cp "$1" "$2" || failed "Could not copy $(basename "$1") into config/"
+}
+
+# A repository address without the user name or token some carry
+no_token() {
+    sed -e 's#^\([Hh][Tt][Tt][Pp][Ss]\{0,1\}://\)[^/]*@#\1#' \
+        -e 's#^\([A-Za-z+]*://[^/:@]*\):[^/]*@#\1@#' <<<"$1"
+}
+
 FAILED=0
 failed() { fail "$1"; FAILED=1; }
 
@@ -84,18 +102,17 @@ CLAUDE_BACKUP="${BACKUP_DIR}/claude"
 CLAUDE_CONFIG="${CONFIG_DIR}/claude"
 
 if [[ -d "$CLAUDE_DIR" ]]; then
-    mkdir -p "$CLAUDE_BACKUP" "$CLAUDE_CONFIG"
+    mkdir -p "$CLAUDE_BACKUP"
 
     # Settings files
     safe_copy "$CLAUDE_DIR/settings.json" "$CLAUDE_BACKUP/settings.json"
     safe_copy "$CLAUDE_DIR/settings.local.json" "$CLAUDE_BACKUP/settings.local.json"
 
-    # Also copy to config/ for git commit
-    safe_copy "$CLAUDE_DIR/settings.json" "$CLAUDE_CONFIG/settings.json"
+    export_copy "$CLAUDE_DIR/settings.json" "$CLAUDE_CONFIG/settings.json"
 
     # Plugins metadata
     safe_copy "$CLAUDE_DIR/plugins/installed_plugins.json" "$CLAUDE_BACKUP/plugins/installed_plugins.json"
-    safe_copy "$CLAUDE_DIR/plugins/installed_plugins.json" "$CLAUDE_CONFIG/installed_plugins.json"
+    export_copy "$CLAUDE_DIR/plugins/installed_plugins.json" "$CLAUDE_CONFIG/installed_plugins.json"
 
     # Memory files (all project memories)
     if [[ -d "$CLAUDE_DIR/projects" ]]; then
@@ -144,11 +161,11 @@ VSCODE_BACKUP="${BACKUP_DIR}/editors/vscode"
 VSCODE_CONFIG="${CONFIG_DIR}/vscode"
 VSCODE_SETTINGS="$HOME/Library/Application Support/Code/User"
 
-mkdir -p "$VSCODE_BACKUP" "$VSCODE_CONFIG"
+mkdir -p "$VSCODE_BACKUP"
 
 if command -v code &>/dev/null; then
     if code --list-extensions 2>/dev/null > "$VSCODE_BACKUP/extensions.txt"; then
-        cp "$VSCODE_BACKUP/extensions.txt" "$VSCODE_CONFIG/extensions.txt"
+        export_copy "$VSCODE_BACKUP/extensions.txt" "$VSCODE_CONFIG/extensions.txt"
         EXT_COUNT=$(wc -l < "$VSCODE_BACKUP/extensions.txt" | tr -d ' ')
         ok "Extension list saved (${EXT_COUNT} extensions)"
     else
@@ -161,9 +178,8 @@ fi
 safe_copy "$VSCODE_SETTINGS/settings.json" "$VSCODE_BACKUP/settings.json"
 safe_copy "$VSCODE_SETTINGS/keybindings.json" "$VSCODE_BACKUP/keybindings.json"
 
-# Also copy settings to config/ for git
-[[ -f "$VSCODE_SETTINGS/settings.json" ]] && cp "$VSCODE_SETTINGS/settings.json" "$VSCODE_CONFIG/settings.json" 2>/dev/null || true
-[[ -f "$VSCODE_SETTINGS/keybindings.json" ]] && cp "$VSCODE_SETTINGS/keybindings.json" "$VSCODE_CONFIG/keybindings.json" 2>/dev/null || true
+export_copy "$VSCODE_SETTINGS/settings.json" "$VSCODE_CONFIG/settings.json"
+export_copy "$VSCODE_SETTINGS/keybindings.json" "$VSCODE_CONFIG/keybindings.json"
 
 if [[ -d "$VSCODE_SETTINGS/snippets" ]]; then
     cp -a "$VSCODE_SETTINGS/snippets" "$VSCODE_BACKUP/snippets"
@@ -179,11 +195,11 @@ CURSOR_BACKUP="${BACKUP_DIR}/editors/cursor"
 CURSOR_CONFIG="${CONFIG_DIR}/cursor"
 CURSOR_SETTINGS="$HOME/Library/Application Support/Cursor/User"
 
-mkdir -p "$CURSOR_BACKUP" "$CURSOR_CONFIG"
+mkdir -p "$CURSOR_BACKUP"
 
 if command -v cursor &>/dev/null; then
     if cursor --list-extensions 2>/dev/null > "$CURSOR_BACKUP/extensions.txt"; then
-        cp "$CURSOR_BACKUP/extensions.txt" "$CURSOR_CONFIG/extensions.txt"
+        export_copy "$CURSOR_BACKUP/extensions.txt" "$CURSOR_CONFIG/extensions.txt"
         EXT_COUNT=$(wc -l < "$CURSOR_BACKUP/extensions.txt" | tr -d ' ')
         ok "Extension list saved (${EXT_COUNT} extensions)"
     else
@@ -196,8 +212,8 @@ fi
 safe_copy "$CURSOR_SETTINGS/settings.json" "$CURSOR_BACKUP/settings.json"
 safe_copy "$CURSOR_SETTINGS/keybindings.json" "$CURSOR_BACKUP/keybindings.json"
 
-[[ -f "$CURSOR_SETTINGS/settings.json" ]] && cp "$CURSOR_SETTINGS/settings.json" "$CURSOR_CONFIG/settings.json" 2>/dev/null || true
-[[ -f "$CURSOR_SETTINGS/keybindings.json" ]] && cp "$CURSOR_SETTINGS/keybindings.json" "$CURSOR_CONFIG/keybindings.json" 2>/dev/null || true
+export_copy "$CURSOR_SETTINGS/settings.json" "$CURSOR_CONFIG/settings.json"
+export_copy "$CURSOR_SETTINGS/keybindings.json" "$CURSOR_CONFIG/keybindings.json"
 
 if [[ -d "$CURSOR_SETTINGS/snippets" ]]; then
     cp -a "$CURSOR_SETTINGS/snippets" "$CURSOR_BACKUP/snippets"
@@ -253,7 +269,7 @@ else
         [[ ! -d "$project_dir/.git" ]] && continue
         REMOTE=$(git -C "$project_dir" remote get-url origin 2>/dev/null || echo "no-remote")
         BRANCH=$(git -C "$project_dir" branch --show-current 2>/dev/null || echo "?")
-        echo "$(basename "$project_dir")|${REMOTE}|${BRANCH}" >> "$REPO_LIST"
+        echo "$(basename "$project_dir")|$(no_token "$REMOTE")|${BRANCH}" >> "$REPO_LIST"
     done
     ok "Git repo inventory saved"
 fi
@@ -276,10 +292,11 @@ else
 
     # Collect .env files (null-separated, so folder names with spaces work)
     ENV_TARBALL=$(mktemp)
-    ENV_FILES=$(find "$HOME/Desktop/DEV" -name ".env" -not -path "*/node_modules/*" -not -path "*/.venv/*" 2>/dev/null || true)
+    # Paths are stored relative to the home folder, so restore works under any account name
+    ENV_FILES=$(cd "$HOME" && find Desktop/DEV -name ".env" -not -path "*/node_modules/*" -not -path "*/.venv/*" 2>/dev/null || true)
     if [[ -n "$ENV_FILES" ]]; then
-        if { find "$HOME/Desktop/DEV" -name ".env" -not -path "*/node_modules/*" -not -path "*/.venv/*" -print0 2>/dev/null || true; } |
-                tar -czf "$ENV_TARBALL" --null -T - &&
+        if (cd "$HOME" && { find Desktop/DEV -name ".env" -not -path "*/node_modules/*" -not -path "*/.venv/*" -print0 2>/dev/null || true; } |
+                tar -czf "$ENV_TARBALL" --null -T -) &&
             openssl enc -aes-256-cbc -salt -pbkdf2 -in "$ENV_TARBALL" -out "$SECRETS_BACKUP/env_files.tar.gz.enc"; then
             ok "Encrypted .env files"
         else
@@ -397,9 +414,14 @@ echo "  Size:     ${TOTAL_SIZE}"
 echo ""
 echo "  Next steps:"
 echo "    1. Review the backup contents"
-echo "    2. Commit mac-setup repo (config/ changes are safe to commit)"
-echo "    3. Push repo to GitHub"
-echo "    4. Transfer backups/ folder to new Mac (AirDrop, USB drive)"
+echo "    2. Transfer backups/ folder to new Mac (AirDrop, USB drive)"
 echo "       ⚠  backups/ contains secrets — NEVER push to git"
+if [[ "$EXPORT_CONFIG" == true ]]; then
+    echo "    3. Your settings are now in config/, in clear. Read 'git diff -- config/' and"
+    echo "       'git status config/' for tokens, names and paths before you commit."
+    echo "       Never push them to a public fork unchecked."
+else
+    echo "    Nothing was copied into config/ (--export-config does that)."
+fi
 echo ""
 exit "$FAILED"

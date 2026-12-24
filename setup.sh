@@ -341,10 +341,20 @@ link_config() {
             skip "$(basename "$dst") already linked"
             return
         fi
+        echo "  $(basename "$dst") was a link to ${current_target} (noted in ${dst}.link.txt)"
+        echo "${dst} -> ${current_target}" >> "${dst}.link.txt"
         rm -f "$dst"
     elif [[ -f "$dst" ]]; then
-        echo "  Backing up existing $(basename "$dst") to ${dst}.bak"
-        mv "$dst" "${dst}.bak"
+        # The first .bak holds the original, so a later run never writes over it
+        local keep="${dst}.bak" n=1 stamp
+        stamp="$(date +%Y%m%d-%H%M%S)"
+        if [[ -e "$keep" || -L "$keep" ]]; then keep="${dst}.bak.${stamp}"; fi
+        while [[ -e "$keep" || -L "$keep" ]]; do
+            n=$((n + 1))
+            keep="${dst}.bak.${stamp}-${n}"
+        done
+        echo "  Backing up existing $(basename "$dst") to ${keep}"
+        mv "$dst" "$keep"
     fi
 
     ln -sf "$src" "$dst"

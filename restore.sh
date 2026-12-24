@@ -30,7 +30,51 @@ failed() { fail "$1"; FAILED=1; }
 
 # Decrypted archives never stay on disk, however the script ends
 TMPFILE=""
-trap '[[ -z "$TMPFILE" ]] || rm -f "$TMPFILE"' EXIT
+STAGE=""
+trap '[[ -z "$TMPFILE" ]] || rm -f "$TMPFILE"; [[ -z "$STAGE" ]] || rm -rf "$STAGE"' EXIT
+
+# A repository address without the user name or token some carry
+no_token() {
+    sed -e 's#^\([Hh][Tt][Tt][Pp][Ss]\{0,1\}://\)[^/]*@#\1#' \
+        -e 's#^\([A-Za-z+]*://[^/:@]*\):[^/]*@#\1@#' <<<"$1"
+}
+
+# Unpack the .env archive aside, then copy only the files that are not there yet
+restore_env() {
+    local file rel dest added=0 same=0 kept=0
+    STAGE=$(mktemp -d "${TMPDIR:-/tmp}/env-restore.XXXXXX")
+    if ! tar xzf "$TMPFILE" -C "$STAGE"; then
+        failed "Some .env files could not be unpacked"
+    fi
+    while IFS= read -r -d '' file <&3; do
+        rel="${file#"$STAGE"/}"
+        # Older backups hold the whole old path (Users/<name>/Desktop/DEV/...)
+        case "$rel" in
+            Desktop/DEV/*) ;;
+            */Desktop/DEV/*) rel="Desktop/DEV/${rel#*/Desktop/DEV/}" ;;
+            *) failed "Not under Desktop/DEV, not restored: ${rel}"; continue ;;
+        esac
+        dest="$HOME/$rel"
+        if [[ -e "$dest" || -L "$dest" ]]; then
+            if cmp -s "$file" "$dest"; then
+                same=$((same + 1))
+            else
+                warn "Kept the file already there: ~/${rel}"
+                kept=$((kept + 1))
+            fi
+        elif mkdir -p "$(dirname "$dest")" && cp -pP "$file" "$dest"; then
+            added=$((added + 1))
+        else
+            failed "Could not restore ~/${rel}"
+        fi
+    done 3< <(find "$STAGE" \( -type f -o -type l \) -print0)
+    rm -rf "$STAGE"
+    ok ".env files: ${added} restored, ${same} already the same, ${kept} kept as they were"
+    if [[ "$kept" -gt 0 ]]; then
+        info "To read the backup's copies, unpack the archive into an empty folder:"
+        info "openssl enc -aes-256-cbc -d -pbkdf2 -in <backup>/secrets/env_files.tar.gz.enc | tar xzf - -C <folder>"
+    fi
+}
 
 # ============================================================================
 # Validate backup
@@ -183,7 +227,7 @@ if [[ -d "$PROJECT_BACKUP" ]]; then
             elif [[ "$remote" == "no-remote" ]]; then
                 skip "$name has no remote"
             else
-                read -rp "  Clone $name from $remote? [Y/n] " CONFIRM || CONFIRM="n"
+                read -rp "  Clone $name from $(no_token "$remote")? [Y/n] " CONFIRM || CONFIRM="n"
                 if [[ ! "$CONFIRM" =~ ^[Nn] ]]; then
                     if git clone "$remote" "$TARGET" </dev/null 2>/dev/null; then
                         ok "Cloned $name"
@@ -213,11 +257,7 @@ if [[ -d "$SECRETS_BACKUP" ]]; then
         if openssl enc -aes-256-cbc -d -salt -pbkdf2 \
             -in "$SECRETS_BACKUP/env_files.tar.gz.enc" \
             -out "$TMPFILE" 2>/dev/null; then
-            if tar xzf "$TMPFILE" -C /; then
-                ok "Restored .env files"
-            else
-                failed "Some .env files could not be unpacked"
-            fi
+            restore_env
         else
             failed "Decryption failed (wrong passphrase?)"
         fi
@@ -240,7 +280,19 @@ if [[ -d "$SECRETS_BACKUP" ]]; then
             if openssl enc -aes-256-cbc -d -salt -pbkdf2 \
                 -in "$SECRETS_BACKUP/ssh_keys.tar.gz.enc" \
                 -out "$TMPFILE" 2>/dev/null; then
-                if tar xzf "$TMPFILE" -C "$HOME"; then
+                # Keep what is there now (setup may have just made a new key)
+                SSH_OK=true
+                if [[ -d "$HOME/.ssh" ]] && [[ -n "$(ls -A "$HOME/.ssh" 2>/dev/null)" ]]; then
+                    if SSH_OLD=$(mktemp -d "$HOME/.ssh.before-restore-$(date +%Y%m%d-%H%M%S).XXXXXX") &&
+                        cp -pR "$HOME/.ssh/." "$SSH_OLD/" && chmod 700 "$SSH_OLD"; then
+                        ok "Current ~/.ssh copied to ${SSH_OLD}"
+                    else
+                        SSH_OK=false
+                    fi
+                fi
+                if [[ "$SSH_OK" == false ]]; then
+                    failed "Could not copy the current ~/.ssh, so SSH keys were not restored"
+                elif tar xzf "$TMPFILE" -C "$HOME"; then
                     chmod 700 "$HOME/.ssh"
                     chmod 600 "$HOME/.ssh"/id_* 2>/dev/null || true
                     chmod 644 "$HOME/.ssh"/*.pub 2>/dev/null || true

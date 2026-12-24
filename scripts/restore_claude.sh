@@ -44,25 +44,25 @@ if [[ -f "$CLAUDE_BACKUP/plugins/installed_plugins.json" ]]; then
     fi
 fi
 
-# Memory files
-MEMORY_COUNT=0
+# Memory files: only the ones that are not there yet, never over newer notes
+ADDED=0
+KEPT=0
 FAILED=0
-while IFS= read -r memdir; do
-    [[ -z "$memdir" ]] && continue
-    REL_PATH="${memdir#"$CLAUDE_BACKUP"/}"
+while IFS= read -r file; do
+    [[ -z "$file" ]] && continue
+    REL_PATH="${file#"$CLAUDE_BACKUP"/}"
     TARGET="$CLAUDE_DIR/$REL_PATH"
-    mkdir -p "$TARGET"
-    if cp -a "$memdir/." "$TARGET/"; then
-        ((MEMORY_COUNT++)) || true
+    if [[ -e "$TARGET" || -L "$TARGET" ]]; then
+        cmp -s "$file" "$TARGET" || KEPT=$((KEPT + 1))
+    elif mkdir -p "$(dirname "$TARGET")" && cp -pP "$file" "$TARGET"; then
+        ADDED=$((ADDED + 1))
     else
         warn "Could not copy ${REL_PATH}"
         FAILED=1
     fi
-done < <(find "$CLAUDE_BACKUP/projects" -name "memory" -type d 2>/dev/null)
+done < <(find "$CLAUDE_BACKUP/projects" -path "*/memory/*" \( -type f -o -type l \) 2>/dev/null)
 
-if [[ "$MEMORY_COUNT" -gt 0 ]]; then
-    ok "Restored ${MEMORY_COUNT} memory directories"
-fi
+ok "Memory files: ${ADDED} restored, ${KEPT} kept (they differ from the backup)"
 
 # Per-project settings
 while IFS= read -r settings_file; do

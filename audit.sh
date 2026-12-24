@@ -368,6 +368,10 @@ if [[ -d "$DEV_DIR" ]]; then
             UNPUSHED_MSG=" \033[1;31m[${UNPUSHED_COUNT} unpushed commits]\033[0m"
         fi
 
+        # Drop any user name or token in the address before it goes into the report
+        REMOTE=$(sed -e 's#^\([Hh][Tt][Tt][Pp][Ss]\{0,1\}://\)[^/]*@#\1#' \
+            -e 's#^\([A-Za-z+]*://[^/:@]*\):[^/]*@#\1@#' <<<"$REMOTE")
+
         echo -e "  ${PROJECT_NAME}: ${REMOTE}${DIRTY}${UNPUSHED_MSG}"
     done
 fi

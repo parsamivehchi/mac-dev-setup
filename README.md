@@ -53,8 +53,8 @@ Then read what you are about to run: [`setup.sh`](setup.sh), the [`Brewfile`](Br
 | 3 and 4 | Asks for your password, adds three third-party Homebrew taps and runs the Brewfile (50 formulae, 40 casks, 30 App Store apps) |
 | 5 to 7 | Installs Claude Code, uv and Bun |
 | 8 | Downloads five Ollama models |
-| 9 | Changes your global Git settings and makes an SSH key **without a passphrase** if you have none |
-| 10 | Changes Dock, Finder, keyboard, screenshot, trackpad and Spaces settings, then restarts the Dock and Finder |
+| 9 | Fills in global Git settings you have not set and makes an SSH key **without a passphrase** if you have none |
+| 10 | Saves your current values once, then changes Dock, Finder, keyboard, screenshot, trackpad and Spaces settings, then restarts the Dock and Finder |
 | 11 | Links your shell, Ghostty and Starship configs to this folder and starts Ollama at login |
 | 12 to 15 | Restores from the newest folder in `backups/`, if there is one |
 | 16 and 17 | Lists missing apps and checks the tools |
@@ -66,7 +66,7 @@ Then read what you are about to run: [`setup.sh`](setup.sh), the [`Brewfile`](Br
 
 ## Go back
 
-There is no uninstall script. Save your current settings **before** the first run, then follow [Go back](docs/undo.md). A replaced `.zshrc`, Ghostty config or Starship config is kept as `.bak` if it was a plain file. If it was a link, the link is replaced and no copy is made.
+There is no uninstall script. Save your current settings **before** the first run, then follow [Go back](docs/undo.md). A replaced `.zshrc`, Ghostty config or Starship config is kept as `.bak` if it was a plain file (a later one gets a date on the end). If it was a link, its old target is noted beside it in a `.link.txt` file. The macOS settings are saved to `~/before-setup-<date>/` before the first write.
 
 The linked files live in this folder, so do not delete or move the clone while they are in use.
 
@@ -81,13 +81,13 @@ Still open on 2026-12-24. The scripts are tested with stand-in commands in a tem
 
 ## Move to a new Mac
 
-`audit.sh` compares the Mac with the Brewfile, `backup.sh` exports configs and encrypts `.env` files and SSH keys with AES-256, and `restore.sh` puts them back after checking a SHA-256 manifest. Steps and cautions: [Move a Mac](docs/migration.md).
+`audit.sh` compares the Mac with the Brewfile, `backup.sh` exports configs and encrypts `.env` files and SSH keys with AES-256, and `restore.sh` puts them back after checking a SHA-256 manifest. It does not write over an `.env` file or a Claude memory note that is already there. Steps and cautions: [Move a Mac](docs/migration.md).
 
 | Script | Purpose |
 |---|---|
 | `setup.sh` | The 18 phases (`--dry-run`, `--skip-restore`, `--ollama-lan`) |
 | `audit.sh` | Readiness report before a move |
-| `backup.sh` | Export configs and data, encrypt secrets (`--skip-secrets`, `--skip-projects`) |
+| `backup.sh` | Export configs and data, encrypt secrets (`--skip-secrets`, `--skip-projects`, `--export-config`) |
 | `restore.sh` | Restore from a backup folder |
 | `bootstrap.sh` | One-file start: command line tools, Homebrew, clone, setup |
 | `tests/verify.sh` | Checks tools and apps after setup |
@@ -103,7 +103,7 @@ Still open on 2026-12-24. The scripts are tested with stand-in commands in a tem
 ## What it does not do
 
 - It does not undo itself.
-- It does not save your old macOS settings before changing them.
+- It does not put your old macOS settings back by itself. It saves them; you load them.
 - It does not support Intel Macs: paths assume Homebrew in `/opt/homebrew`.
 - It does not back up your files, photos or app data. It is not a replacement for Time Machine.
 

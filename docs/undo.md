@@ -4,6 +4,8 @@ There is no uninstall script. These steps are manual.
 
 ## Before the first run: save what you have
 
+Setup saves the five macOS settings domains below to `~/before-setup-<date>/` before it first writes to them. It does not save the rest, so do this yourself.
+
 ```bash
 mkdir -p ~/before-setup && cd ~/before-setup
 for d in com.apple.dock com.apple.finder NSGlobalDomain com.apple.screencapture com.apple.AppleMultitouchTrackpad; do
@@ -21,7 +23,7 @@ An error for a file you do not have is fine. These copies hold your own settings
 
 ## macOS settings
 
-Delete the keys the script wrote, then load your saved values. A key you had never set goes back to the macOS default. Loading a saved file also puts back any other setting in it that you changed since.
+Delete the keys the script wrote, then load your saved values (from `~/before-setup`, or from the dated folder setup made). A key you had never set goes back to the macOS default. Loading a saved file also puts back any other setting in it that you changed since.
 
 ```bash
 cd ~/before-setup
@@ -49,11 +51,11 @@ for f in ~/.zshrc ~/.config/ghostty/config ~/.config/starship.toml; do
 done
 ```
 
-If a file was a link before (see `~/before-setup/configs.txt`), make that link again.
+The `.bak` without a date is the oldest copy. If a file was a link before, its target is in the `.link.txt` file beside it: make that link again.
 
 ## Git and SSH
 
-Copy `~/before-setup/gitconfig` back to `~/.gitconfig`. Delete `~/.ssh/id_ed25519` and `id_ed25519.pub` **only if** they are not listed in `~/before-setup/ssh.txt`, and remove the key from GitHub if you added it.
+Copy `~/before-setup/gitconfig` back to `~/.gitconfig`. If `restore.sh` unpacked SSH keys, your earlier `~/.ssh` is in `~/.ssh.before-restore-*`. Delete `~/.ssh/id_ed25519` and `id_ed25519.pub` **only if** they are not listed in `~/before-setup/ssh.txt`, and remove the key from GitHub if you added it.
 
 ## Software
 
